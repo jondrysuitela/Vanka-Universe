@@ -30,13 +30,16 @@ const SAVED_INTRO_ONLY = { introMediaId: INTRO, photos: [], videos: [] };
 
 type PutBody = { introMediaId: string | null; photos: { mediaId: string }[]; videos: { mediaId: string }[] };
 
-function mockServer() {
+function mockServer(opts: { failPuts?: boolean } = {}) {
   const puts: PutBody[] = [];
   const { calls } = installFetchMock((url, init) => {
     if (url === "/api/media") return { status: 200, body: { data: MEDIA } };
     if (url === "/api/archive/gallery" && init?.method === "PUT") {
       const body = JSON.parse(String(init.body)) as PutBody;
       puts.push(body);
+      if (opts.failPuts) {
+        return { status: 500, body: { error: { code: "INTERNAL_ERROR", message: "x" } } };
+      }
       const saved = {
         introMediaId: body.introMediaId,
         photos: body.photos.map((item, position) => ({ ...item, position })),
@@ -89,5 +92,22 @@ describe("AdminArchiveGallery", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Masukkan lagi ke galeri" }));
     await waitFor(() => expect(puts).toHaveLength(2), { timeout: 3000 });
     expect(puts[1].photos.map((item) => item.mediaId)).toEqual([PHOTO]);
+  });
+
+  it("adds the files again on the next visit when the first save failed", async () => {
+    const first = mockServer({ failPuts: true });
+    renderGallery();
+    await waitFor(() => expect(first.puts).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() =>
+      expect(screen.getByTestId("gallery-autosave").textContent).toContain("Gagal"),
+    );
+    cleanup();
+    vi.restoreAllMocks();
+
+    const second = mockServer();
+    renderGallery();
+    await waitFor(() => expect(second.puts).toHaveLength(1), { timeout: 3000 });
+    expect(second.puts[0].photos.map((item) => item.mediaId)).toEqual([PHOTO]);
+    expect(second.puts[0].videos.map((item) => item.mediaId)).toEqual([VIDEO]);
   });
 });

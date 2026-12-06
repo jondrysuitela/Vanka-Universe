@@ -222,9 +222,8 @@ export default function AdminArchiveGallery() {
         const storage = typeof window === "undefined" ? undefined : window.localStorage;
         const fresh =
           media.status === "ok" ? autoAddArchiveMedia(state, media.files, readSeenMedia(storage)) : [];
-        const next = addAllMedia(state, fresh).state;
-        rememberSeenMedia(storage, galleryMediaIds(next));
-        setGallery(next);
+        rememberSeenMedia(storage, galleryMediaIds(state));
+        setGallery(addAllMedia(state, fresh).state);
         if (fresh.length > 0) {
           showToastRef.current({
             title: "Media arsip disinkronkan",
@@ -564,12 +563,14 @@ export default function AdminArchiveGallery() {
   const { schedule } = autoSave;
   const canSave = loadState.status === "ok";
 
-  // Remember every file that has been in the gallery, so taking one out
-  // sticks (the next visit does not put it back automatically).
+  // Remember every file the server has confirmed in the gallery, so taking
+  // one out sticks (the next visit does not put it back automatically). Only
+  // the saved arrangement counts: a file added on screen whose save failed is
+  // added again on the next visit instead of being treated as taken out.
   useEffect(() => {
     if (loadState.status !== "ok") return;
-    rememberSeenMedia(window.localStorage, galleryMediaIds(gallery));
-  }, [gallery, loadState.status]);
+    rememberSeenMedia(window.localStorage, galleryMediaIds(baseline));
+  }, [baseline, loadState.status]);
 
   // Every change to the arrangement is saved on its own shortly after.
   useEffect(() => {
