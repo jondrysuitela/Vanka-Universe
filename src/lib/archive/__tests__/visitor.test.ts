@@ -89,6 +89,7 @@ describe("parseVisitorExperience", () => {
       photos: [
         { mediaId: "img-1", title: "A", description: "B", memoryDate: "2020-01-01", position: 0 },
       ],
+      videos: [],
     });
   });
 
@@ -101,6 +102,7 @@ describe("parseVisitorExperience", () => {
       musicEnabled: false,
       introMediaId: null,
       photos: [],
+      videos: [],
     });
   });
 

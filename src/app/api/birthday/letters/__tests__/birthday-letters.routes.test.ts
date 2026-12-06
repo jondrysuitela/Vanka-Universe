@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
 import { createFakePool, type FakeResult } from "@/lib/auth/__tests__/fake-db";
 
@@ -151,6 +151,19 @@ describe("GET /api/birthday/letters", () => {
 });
 
 describe("POST /api/birthday/letters", () => {
+  // Edition age 1 (2026) is revealed on 2026-10-27 and then frozen. Pin the
+  // clock before that instant so draft writes are not refused as
+  // LETTER_PUBLISHED once the real date passes it. The freeze test sets its
+  // own later time.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-01T00:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("rejects a cross-site/unsafe mutation (403, no CSRF header)", async () => {
     setupDb(fake, { admin: adminRow("owner"), editionId: EDITION_ID });
     const res = await createPost(
