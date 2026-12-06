@@ -456,6 +456,8 @@ export type GallerySaveResult =
   | { status: "saved"; gallery: ServerGallery }
   | { status: "validation"; message: string }
   | { status: "not_migrated" }
+  /** The database cannot store gallery videos yet (migration 4g39v). */
+  | { status: "videos_not_migrated" }
   | { status: "unauthorized" }
   | { status: "unavailable" };
 
@@ -475,7 +477,10 @@ export async function saveGallery(
     return { status: "unavailable" };
   }
   if (res.status === 401 || res.status === 403) return { status: "unauthorized" };
-  if (res.status === 503) return { status: "not_migrated" };
+  if (res.status === 503) {
+    const { code } = errorInfo(await readJson(res));
+    return code === "GALLERY_VIDEOS_NOT_MIGRATED" ? { status: "videos_not_migrated" } : { status: "not_migrated" };
+  }
   if (res.status === 422) {
     const { message } = errorInfo(await readJson(res));
     return { status: "validation", message: message || "Data galeri tidak valid." };
@@ -512,6 +517,13 @@ export function gallerySaveMessage(result: GallerySaveResult): GalleryMessage {
         title: "Galeri belum diaktifkan",
         message:
           "Galeri belum diaktifkan di database. Perubahan belum tersimpan ke server.",
+        type: "error",
+      };
+    case "videos_not_migrated":
+      return {
+        title: "Database belum mendukung video galeri",
+        message:
+          "Galeri berisi video, tetapi database belum mengizinkan video (migrasi 4g39v belum dijalankan). Galeri belum tersimpan.",
         type: "error",
       };
     case "unauthorized":

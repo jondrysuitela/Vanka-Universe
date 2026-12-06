@@ -41,7 +41,11 @@ function adminRow(role: "owner" | "admin" | "editor") {
 
 function setupDb(
   fake: Fake,
-  opts: { admin?: ReturnType<typeof adminRow> | null; galleryThrows?: boolean } = {},
+  opts: {
+    admin?: ReturnType<typeof adminRow> | null;
+    galleryThrows?: boolean;
+    videoRoleMissing?: boolean;
+  } = {},
 ) {
   fake.when("UPDATE sessions", ok);
   fake.when("WITH renewed AS", () => ({
@@ -71,6 +75,15 @@ function setupDb(
     ],
     rowCount: 1,
   }));
+  if (opts.videoRoleMissing) {
+    // Database from before migration 4g39v: the role check allows intro/photo only.
+    fake.when("INSERT INTO private_archive_media", () => {
+      throw Object.assign(new Error("violates check constraint"), {
+        code: "23514",
+        constraint: "chk_private_archive_media_role",
+      });
+    });
+  }
 }
 
 function mutationHeaders(cookie?: string): Headers {
@@ -283,5 +296,21 @@ describe("PUT /api/archive/gallery", () => {
     );
     expect(res.status).toBe(503);
     expect((await json(res)).error).toMatchObject({ code: "GALLERY_NOT_MIGRATED" });
+  });
+
+  it("says so (503) when the database cannot store gallery videos yet", async () => {
+    setupDb(fake, { admin: adminRow("owner"), videoRoleMissing: true });
+    h.records.set(VID, { kind: "video" });
+    h.records.set(IMG_A, { kind: "image" });
+    h.records.set(VIDEO_A, { kind: "video" });
+    const res = await galleryPut(
+      new Request(`${BASE}/api/archive/gallery`, {
+        method: "PUT",
+        headers: mutationHeaders(sessionCookie("owner")),
+        body: body({ videos: [{ mediaId: VIDEO_A, title: "", description: "" }] }),
+      }),
+    );
+    expect(res.status).toBe(503);
+    expect((await json(res)).error).toMatchObject({ code: "GALLERY_VIDEOS_NOT_MIGRATED" });
   });
 });

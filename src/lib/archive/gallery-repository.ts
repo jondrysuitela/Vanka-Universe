@@ -65,6 +65,25 @@ export function isUndefinedTableError(error: unknown): boolean {
   );
 }
 
+/**
+ * Raised when the database still has the original role check
+ * (`intro`/`photo` only), so gallery VIDEOS cannot be stored until draft
+ * migration 4g39v is applied.
+ */
+export class GalleryVideosNotMigratedError extends Error {
+  constructor() {
+    super("private_archive_media does not accept role 'video' yet (apply migration 4g39v).");
+    this.name = "GalleryVideosNotMigratedError";
+  }
+}
+
+/** Postgres check_violation on the role constraint. */
+export function isRoleCheckViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const err = error as { code?: unknown; constraint?: unknown };
+  return err.code === "23514" && err.constraint === "chk_private_archive_media_role";
+}
+
 const RETURN_COLUMNS =
   "media_id, role, title, description, memory_date, position";
 
@@ -208,6 +227,7 @@ export async function replaceGallery(
     return shapeGallery(result.rows);
   } catch (error) {
     if (isUndefinedTableError(error)) throw new GalleryNotMigratedError();
+    if (isRoleCheckViolation(error)) throw new GalleryVideosNotMigratedError();
     throw error;
   }
 }

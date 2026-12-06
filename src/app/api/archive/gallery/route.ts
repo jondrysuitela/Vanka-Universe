@@ -10,6 +10,7 @@ import { PRIVATE_ARCHIVE_ROLES } from "@/lib/archive/policy";
 import { saveGallerySchema } from "@/lib/archive/gallery-schema";
 import {
   GalleryNotMigratedError,
+  GalleryVideosNotMigratedError,
   replaceGallery,
   selectGallery,
 } from "@/lib/archive/gallery-repository";
@@ -114,6 +115,13 @@ export async function PUT(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof ApiError) return error.toResponse();
     if (error instanceof GalleryNotMigratedError) return galleryNotMigrated();
+    if (error instanceof GalleryVideosNotMigratedError) {
+      return jsonError(
+        503,
+        "GALLERY_VIDEOS_NOT_MIGRATED",
+        "Database belum mengizinkan video di galeri arsip (migrasi 4g39v belum dijalankan). Galeri belum tersimpan.",
+      );
+    }
     return jsonError(500, "INTERNAL_ERROR", "Terjadi kesalahan pada server.");
   }
 }
