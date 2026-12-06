@@ -354,8 +354,8 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
 
   if (sections.length === 0) {
     return (
-      <div className="flex w-full max-w-xl flex-col items-center gap-3 rounded-3xl border border-[#e9c67c]/25 bg-[#0a1330]/80 p-8 text-center">
-        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.4em] text-[#e9c67c]">
+      <div className="flex w-full max-w-xl flex-col items-center gap-3 rounded-3xl border border-[color:var(--vu-accent)]/25 bg-[color:var(--vu-surface)]/80 p-8 text-center">
+        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.4em] text-[color:var(--vu-accent)]">
           Surat dari Ayah
         </span>
         <p className="font-serif text-base text-white/80">
@@ -387,10 +387,10 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
       <GlitterBurst active={opening} durationMs={reduce ? 350 : 1100} seed={0x4c455454} count={110} />
 
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
+        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
           Surat dari Ayah
         </span>
-        <h2 className="text-shadow-lg max-w-2xl font-display text-2xl leading-snug text-[#f6e3b2] sm:text-4xl">
+        <h2 className="text-shadow-lg max-w-2xl font-display text-2xl leading-snug text-[color:var(--vu-accent-soft)] sm:text-4xl">
           {active.title || "Surat untuk Vanka"}
         </h2>
         {active.date && <p className="font-serif text-sm italic text-white/60">{active.date}</p>}
@@ -407,14 +407,14 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
             className="flex flex-col items-center gap-6"
           >
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 800 }}>
-              <div className="absolute inset-0 rounded-lg border border-[#e9c67c]/40 bg-gradient-to-b from-[#16264d] to-[#0a1330] shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]" />
+              <div className="absolute inset-0 rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-envelope-top)] to-[color:var(--vu-surface)] shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]" />
               <motion.div
                 className="absolute inset-x-6 top-5 h-3/4 rounded-sm bg-gradient-to-b from-[#f7f1df] to-[#e6d9b8]"
                 initial={false}
                 animate={opening ? { y: -26 } : { y: 0 }}
                 transition={{ duration: reduce ? 0 : 0.6, delay: reduce ? 0 : 0.35, ease: "easeOut" }}
               />
-              <div className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#e9c67c]/60 bg-gradient-to-br from-[#f6e3b2] to-[#c99b53] shadow-[0_0_18px_rgba(233,198,124,0.6)]" />
+              <div className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[color:var(--vu-accent)]/60 bg-gradient-to-br from-[color:var(--vu-accent-soft)] to-[color:var(--vu-accent-deep)] shadow-[0_0_18px_rgba(var(--vu-accent-rgb),0.6)]" />
               <motion.div
                 className="absolute inset-x-0 top-0 h-1/2 origin-top"
                 animate={opening ? { rotateX: -165 } : { rotateX: 0 }}
@@ -422,7 +422,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 style={{ transformStyle: "preserve-3d" }}
               >
                 <div
-                  className="h-full w-full border-b border-[#e9c67c]/25 bg-gradient-to-b from-[#24407f] to-[#0d1834]"
+                  className="h-full w-full border-b border-[color:var(--vu-accent)]/25 bg-gradient-to-b from-[color:var(--vu-envelope-flap)] to-[color:var(--vu-box-low)]"
                   style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }}
                 />
               </motion.div>
@@ -433,7 +433,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
               onClick={handleOpen}
               disabled={opening}
               aria-label="Buka surat ulang tahun dari Ayah"
-              className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {opening ? "Membuka…" : "Buka Surat"}
             </button>
@@ -444,10 +444,10 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
-            className="w-full max-w-2xl rounded-3xl border border-[#e9c67c]/25 bg-[#0a1330]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10"
+            className="w-full max-w-2xl rounded-3xl border border-[color:var(--vu-accent)]/25 bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10"
           >
             <div className="mb-5 flex items-center justify-between gap-4">
-              <span className="font-sans text-[0.65rem] uppercase tracking-[0.3em] text-[#e9c67c]">
+              <span className="font-sans text-[0.65rem] uppercase tracking-[0.3em] text-[color:var(--vu-accent)]">
                 Bagian {safeIndex + 1} dari {total}
               </span>
               <span className="font-sans text-[0.65rem] uppercase tracking-[0.3em] text-white/40">
@@ -461,7 +461,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                   key={s.id}
                   aria-hidden="true"
                   className={`h-1.5 rounded-full transition-all duration-500 ${
-                    i === safeIndex ? "w-6 bg-gradient-to-r from-[#c99b53] to-[#f6e3b2]" : "w-1.5 bg-white/25"
+                    i === safeIndex ? "w-6 bg-gradient-to-r from-[color:var(--vu-accent-deep)] to-[color:var(--vu-accent-soft)]" : "w-1.5 bg-white/25"
                   }`}
                 />
               ))}
@@ -476,7 +476,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 transition={{ duration: reduce ? 0 : 0.5, ease: "easeOut" }}
               >
                 {section.heading && (
-                  <h3 className="mb-4 font-display text-xl leading-snug text-[#f6e3b2] sm:text-2xl">
+                  <h3 className="mb-4 font-display text-xl leading-snug text-[color:var(--vu-accent-soft)] sm:text-2xl">
                     {section.heading}
                   </h3>
                 )}
@@ -489,7 +489,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                       <p key={pi}>
                         {parseRuns(para).map((run, ri) =>
                           run.bold ? (
-                            <strong key={ri} className="font-semibold text-[#f6e3b2]">
+                            <strong key={ri} className="font-semibold text-[color:var(--vu-accent-soft)]">
                               {run.text}
                             </strong>
                           ) : (
@@ -503,8 +503,8 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
             </AnimatePresence>
 
             {isLast && (
-              <div className="mt-8 flex items-center justify-end border-t border-[#e9c67c]/20 pt-6">
-                <span className="font-script text-3xl text-[#f6e3b2]">Ayah</span>
+              <div className="mt-8 flex items-center justify-end border-t border-[color:var(--vu-accent)]/20 pt-6">
+                <span className="font-script text-3xl text-[color:var(--vu-accent-soft)]">Ayah</span>
               </div>
             )}
 
@@ -514,7 +514,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 onClick={() => setIndex((i) => Math.max(i - 1, 0))}
                 disabled={safeIndex === 0}
                 aria-label="Bagian surat sebelumnya"
-                className="rounded-full border border-white/20 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] disabled:cursor-not-allowed disabled:opacity-35"
+                className="rounded-full border border-white/20 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 ← Kembali
               </button>
@@ -523,7 +523,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 onClick={() => setIndex((i) => Math.min(i + 1, total - 1))}
                 disabled={isLast}
                 aria-label="Bagian surat selanjutnya"
-                className="rounded-full border border-white/20 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] disabled:cursor-not-allowed disabled:opacity-35"
+                className="rounded-full border border-white/20 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.2em] text-white/70 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 Lanjut →
               </button>
@@ -534,7 +534,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 <button
                   type="button"
                   onClick={onFinish}
-                  className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-7 py-3.5 font-sans text-xs font-bold uppercase tracking-[0.24em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-7 py-3.5 font-sans text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98]"
                 >
                   Lanjut ke Kotak Kenangan →
                 </button>

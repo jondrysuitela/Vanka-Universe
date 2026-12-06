@@ -327,7 +327,7 @@ export default function ExperienceMusic({
           type="button"
           onClick={startPlaybackFromGesture}
           aria-label="Putar musik"
-          className={`absolute z-40 inline-flex items-center gap-2 rounded-full border border-[#e9c67c]/50 bg-[#0b1226]/90 px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-[#f6e3b2] shadow-lg backdrop-blur-md transition duration-300 hover:border-[#e9c67c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] ${
+          className={`absolute z-40 inline-flex items-center gap-2 rounded-full border border-[color:var(--vu-accent)]/50 bg-[color:var(--vu-primary)]/90 px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--vu-accent-soft)] shadow-lg backdrop-blur-md transition duration-300 hover:border-[color:var(--vu-accent)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] ${
             overlay ? "right-20 top-5" : "right-4 top-5"
           }`}
         >
@@ -344,7 +344,7 @@ export default function ExperienceMusic({
           aria-pressed={!muted}
           aria-label={musicToggleLabel(muted)}
           title={musicToggleLabel(muted)}
-          className={`absolute z-40 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#e9c67c]/40 bg-[#0b1226]/80 text-[#f6e3b2] backdrop-blur-md transition duration-300 hover:border-[#e9c67c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] ${
+          className={`absolute z-40 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[color:var(--vu-accent)]/40 bg-[color:var(--vu-primary)]/80 text-[color:var(--vu-accent-soft)] backdrop-blur-md transition duration-300 hover:border-[color:var(--vu-accent)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] ${
             overlay ? "right-20 top-5" : "right-4 top-5"
           }`}
         >

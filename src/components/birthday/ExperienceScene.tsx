@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -10,7 +18,12 @@ import GlitterBurst from "./GlitterBurst";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import { mediaUrlFor } from "@/lib/birthday/experience-media";
+import { experienceCopy, type ExperienceCopy } from "@/lib/birthday/experience-theme";
 import { GALLERY_TRANSITION_S, kenBurnsMotion } from "@/lib/birthday/ken-burns";
+import { FIRST_THEME_AGE } from "@/lib/birthday/theme-registry";
+
+/** Copy of the edition being shown; age 1 when rendered outside a scene. */
+const ExperienceCopyContext = createContext<ExperienceCopy>(experienceCopy(FIRST_THEME_AGE));
 
 /**
  * Experience flow:
@@ -52,6 +65,8 @@ interface ExperienceSceneProps {
    * gate.
    */
   mediaSrc?: (id: string) => string;
+  /** Edition age (1–17) whose copy is shown. Defaults to the first edition. */
+  age?: number;
 }
 
 /* ---------------------------------------------------------------------------
@@ -72,7 +87,7 @@ const PLACEHOLDER_ITEM: GalleryItem = {
   mime: "",
   name: "",
   title: "Tempat untuk foto Vanka yang akan diisi saat edisi ulang tahun diterbitkan",
-  description: "Foto & video tahun pertama Vanka akan hidup di sini.",
+  description: "Foto & video Vanka akan hidup di sini.",
   takenAt: null,
   createdAt: "",
 };
@@ -206,6 +221,7 @@ function FrameMedia({
   zoomRange?: number;
   imageFit?: "cover" | "contain";
 }) {
+  const copy = useContext(ExperienceCopyContext);
   if (kind === "image" && src) {
     // `unoptimized` is REQUIRED here: every media URL is an API route
     // (`/api/media/[id]` for the admin preview, `/api/birthday/gallery/media/[id]`
@@ -257,12 +273,12 @@ function FrameMedia({
       <div className="cosmos-vignette absolute inset-0" />
       <Stars count={16} />
       <div className="relative z-10 flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
-        <span className="text-shadow font-script text-[clamp(0.8rem,2.8vw,1.5rem)] leading-tight text-[#f0d9a4]">
+        <span className="text-shadow font-script text-[clamp(0.8rem,2.8vw,1.5rem)] leading-tight text-[color:var(--vu-accent-script)]">
           “a frame for our little light”
         </span>
         <p className="max-w-[24rem] font-serif text-[clamp(0.55rem,1.4vw,0.8rem)] leading-snug text-white/70">
-          A place for Vanka&apos;s first-year photos and videos. This frame stays honest until a real
-          memory fills it.
+          A place for Vanka&apos;s {copy.yearAdjective} photos and videos. This frame stays honest
+          until a real memory fills it.
         </p>
       </div>
     </div>
@@ -298,7 +314,7 @@ function PhotoFrame({
 }) {
   return (
     <figure
-      className={`relative w-full overflow-hidden ${unframed ? "" : "rounded-3xl border border-[#e9c67c]/25"} ${className ?? ""}`}
+      className={`relative w-full overflow-hidden ${unframed ? "" : "rounded-3xl border border-[color:var(--vu-accent)]/25"} ${className ?? ""}`}
     >
       <FrameMedia
         kind={kind}
@@ -465,7 +481,7 @@ function Gallery({ items, getMediaUrl }: { items: GalleryItem[]; getMediaUrl: (i
                       disabled={list.length <= 1}
                       aria-label={`Foto berikutnya: ${itemCaption(item)}`}
                       title="Klik foto untuk melihat foto berikutnya"
-                      className="absolute inset-0 z-20 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#f6e3b2] disabled:cursor-default"
+                      className="absolute inset-0 z-20 cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--vu-accent-soft)] disabled:cursor-default"
                     />
                   )}
                 </div>
@@ -500,7 +516,7 @@ function Gallery({ items, getMediaUrl }: { items: GalleryItem[]; getMediaUrl: (i
           onClick={goPrev}
           disabled={list.length <= 1}
           aria-label="Foto atau video sebelumnya"
-          className="rounded-full border border-white/20 px-4 py-2 font-sans text-xs uppercase tracking-[0.18em] text-white/70 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] disabled:opacity-35"
+          className="rounded-full border border-white/20 px-4 py-2 font-sans text-xs uppercase tracking-[0.18em] text-white/70 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] disabled:opacity-35"
         >
           ← Prev
         </button>
@@ -513,9 +529,9 @@ function Gallery({ items, getMediaUrl }: { items: GalleryItem[]; getMediaUrl: (i
               onClick={() => goTo(i)}
               aria-label={`Tampilkan: ${itemCaption(g)}`}
               aria-current={i === index ? "true" : undefined}
-              className={`relative h-12 w-16 overflow-hidden rounded-lg border transition duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e9c67c] ${
+              className={`relative h-12 w-16 overflow-hidden rounded-lg border transition duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--vu-accent)] ${
                 i === index
-                  ? "scale-110 border-[#e9c67c]/80 shadow-[0_0_18px_-4px_rgba(233,198,124,0.8)]"
+                  ? "scale-110 border-[color:var(--vu-accent)]/80 shadow-[0_0_18px_-4px_rgba(var(--vu-accent-rgb),0.8)]"
                   : "border-white/15 opacity-70 hover:scale-105 hover:opacity-100"
               }`}
             >
@@ -529,11 +545,11 @@ function Gallery({ items, getMediaUrl }: { items: GalleryItem[]; getMediaUrl: (i
                   unoptimized
                 />
               ) : g.id !== PLACEHOLDER_ITEM.id && g.kind === "video" ? (
-                <span className="flex h-full w-full items-center justify-center bg-[#0b1226] text-[#f6e3b2]">
+                <span className="flex h-full w-full items-center justify-center bg-[color:var(--vu-primary)] text-[color:var(--vu-accent-soft)]">
                   ▶
                 </span>
               ) : (
-                <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#14264f] to-[#04060f] text-[#e9c67c]">
+                <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[color:var(--vu-sky-1)] to-[color:var(--vu-void)] text-[color:var(--vu-accent)]">
                   ✦
                 </span>
               )}
@@ -568,6 +584,7 @@ function MemoryBox({
   items: GalleryItem[];
   getMediaUrl: (id: string) => string;
 }) {
+  const copy = useContext(ExperienceCopyContext);
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -588,10 +605,10 @@ function MemoryBox({
       <GlitterBurst active={opening} durationMs={reduce ? 400 : 1500} seed={0x4b454e41} count={120} />
 
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
+        <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
           Kotak Kenangan
         </span>
-        <h2 className="text-shadow-lg font-display text-2xl leading-snug text-[#f6e3b2] sm:text-4xl">
+        <h2 className="text-shadow-lg font-display text-2xl leading-snug text-[color:var(--vu-accent-soft)] sm:text-4xl">
           {opened ? "Little Moments" : "Satu kenangan lagi menanti"}
         </h2>
         {!opened ? (
@@ -600,7 +617,7 @@ function MemoryBox({
           </p>
         ) : (
           <p className="max-w-2xl font-serif text-base leading-relaxed text-white/70 sm:text-lg">
-            Small memories of Vanka&apos;s first year, kept close and easy to reach.
+            Small memories of Vanka&apos;s {copy.yearPhrase}, kept close and easy to reach.
           </p>
         )}
       </div>
@@ -620,7 +637,7 @@ function MemoryBox({
                 className="pointer-events-none absolute left-1/2 top-[35%] h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-[400px] sm:w-[400px]"
                 style={{
                   backgroundImage:
-                    "radial-gradient(circle, rgba(247,230,187,0.95) 0%, rgba(233,198,124,0.35) 40%, rgba(233,198,124,0) 70%)",
+                    "radial-gradient(circle, rgba(var(--vu-accent-pale-rgb),0.95) 0%, rgba(var(--vu-accent-rgb),0.35) 40%, rgba(var(--vu-accent-rgb),0) 70%)",
                 }}
                 initial={false}
                 animate={opening ? { opacity: 1, scale: 1.1 } : { opacity: 0, scale: 0.35 }}
@@ -632,24 +649,24 @@ function MemoryBox({
                 MEMORY_PARTICLES.map((p, i) => (
                   <motion.span
                     key={i}
-                    className="absolute left-1/2 top-[38%] h-1.5 w-1.5 rounded-full bg-[#f7e6bb]"
+                    className="absolute left-1/2 top-[38%] h-1.5 w-1.5 rounded-full bg-[color:var(--vu-accent-pale)]"
                     initial={{ opacity: 0, x: 0, y: 0, scale: 0 }}
                     animate={{ opacity: [0, 1, 0], x: p.x, y: p.y, scale: [0, 1.4, 0] }}
                     transition={{ duration: 1.2, delay: p.delay, ease: "easeOut" }}
                   />
                 ))}
 
-              <div className="absolute inset-x-0 bottom-0 h-[68%] rounded-lg border border-[#e9c67c]/40 bg-gradient-to-b from-[#1b2f5e] via-[#0f1b3a] to-[#050a18] shadow-[0_32px_60px_-24px_rgba(0,0,0,0.95)]" />
-              <div className="absolute inset-x-0 bottom-[30%] h-[6%] bg-gradient-to-r from-[#c99b53] via-[#f7e6bb] to-[#c99b53]" />
+              <div className="absolute inset-x-0 bottom-0 h-[68%] rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-secondary)] via-[color:var(--vu-box-mid)] to-[color:var(--vu-box-end)] shadow-[0_32px_60px_-24px_rgba(0,0,0,0.95)]" />
+              <div className="absolute inset-x-0 bottom-[30%] h-[6%] bg-gradient-to-r from-[color:var(--vu-accent-deep)] via-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]" />
 
               <motion.div
                 className="absolute inset-x-[-6%] top-[8%] z-10 h-[26%] origin-bottom"
                 animate={opening ? { rotateX: reduce ? -20 : -150 } : { rotateX: 0 }}
                 transition={{ duration: reduce ? 0 : 0.9, ease: "easeOut" }}
               >
-                <div className="relative h-full w-full rounded-md border border-[#e9c67c]/60 bg-gradient-to-b from-[#2a4a8f] to-[#0d1834] shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)]">
-                  <div className="absolute inset-x-0 top-1/2 h-[14%] -translate-y-1/2 bg-gradient-to-r from-[#c99b53] via-[#f7e6bb] to-[#c99b53]" />
-                  <div className="absolute left-1/2 top-[70%] h-4 w-4 -translate-x-1/2 rounded-sm bg-[#fdf3d8] shadow-[0_0_12px_rgba(247,230,187,0.9)]" />
+                <div className="relative h-full w-full rounded-md border border-[color:var(--vu-accent)]/60 bg-gradient-to-b from-[color:var(--vu-box-top)] to-[color:var(--vu-box-low)] shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)]">
+                  <div className="absolute inset-x-0 top-1/2 h-[14%] -translate-y-1/2 bg-gradient-to-r from-[color:var(--vu-accent-deep)] via-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]" />
+                  <div className="absolute left-1/2 top-[70%] h-4 w-4 -translate-x-1/2 rounded-sm bg-[color:var(--vu-text)] shadow-[0_0_12px_rgba(var(--vu-accent-pale-rgb),0.9)]" />
                 </div>
               </motion.div>
             </div>
@@ -659,7 +676,7 @@ function MemoryBox({
               onClick={handleOpen}
               disabled={opening}
               aria-label="Buka kotak kenangan dan lihat galeri"
-              className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {opening ? "Membuka…" : "Buka Kenangan"}
             </button>
@@ -681,7 +698,7 @@ function MemoryBox({
         <button
           type="button"
           onClick={onReadLetter}
-          className="inline-flex items-center justify-center gap-3 rounded-full border border-[#e9c67c]/45 px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-[#f6e3b2] transition duration-300 hover:border-[#e9c67c] hover:text-[#fdf3d8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+          className="inline-flex items-center justify-center gap-3 rounded-full border border-[color:var(--vu-accent)]/45 px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--vu-accent-soft)] transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-text)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
         >
           ← Kembali membaca surat
         </button>
@@ -707,8 +724,10 @@ export default function ExperienceScene({
   thumbnail,
   galleryItems = [],
   mediaSrc,
+  age = FIRST_THEME_AGE,
 }: ExperienceSceneProps) {
   const reduce = useReducedMotion();
+  const copy = useMemo(() => experienceCopy(age), [age]);
 
   // Public: the revealed-media route. Admin preview before the reveal: the
   // admin media route (session + role), which is not date-gated.
@@ -736,6 +755,7 @@ export default function ExperienceScene({
   };
 
   return (
+    <ExperienceCopyContext.Provider value={copy}>
     <div
       role="group"
       aria-label={`Scene ${active + 1} of ${SCENE_COUNT}: ${SCENE_LABELS[active]}`}
@@ -747,7 +767,7 @@ export default function ExperienceScene({
       {/* progress */}
       <div aria-hidden="true" className="absolute left-0 top-0 h-1 w-full bg-white/5">
         <div
-          className="h-full bg-gradient-to-r from-[#c99b53] to-[#f6e3b2] transition-all duration-700"
+          className="h-full bg-gradient-to-r from-[color:var(--vu-accent-deep)] to-[color:var(--vu-accent-soft)] transition-all duration-700"
           style={{ width: `${((active + 1) / SCENE_COUNT) * 100}%` }}
         />
       </div>
@@ -764,19 +784,19 @@ export default function ExperienceScene({
                 kenBurns={frame.src ? !reduce : false}
                 className="aspect-[4/5] max-w-xs sm:aspect-[4/5] sm:max-w-sm"
               />
-              <span className="rounded-full border border-[#e9c67c]/45 bg-[#0b1226]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[#f6e3b2] backdrop-blur-md">
-                First Orbit · 27 October 2026
+              <span className="rounded-full border border-[color:var(--vu-accent)]/45 bg-[color:var(--vu-primary)]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[color:var(--vu-accent-soft)] backdrop-blur-md">
+                {copy.orbitLine}
               </span>
-              <h1 className="gold-glow bg-gradient-to-b from-[#fdf3d8] via-[#eecb8b] to-[#c99b53] bg-clip-text font-display text-5xl leading-[1.05] text-transparent sm:text-7xl">
-                Vanka&apos;s First Universe
+              <h1 className="gold-glow bg-gradient-to-b from-[color:var(--vu-text)] via-[color:var(--vu-accent-light)] to-[color:var(--vu-accent-deep)] bg-clip-text font-display text-5xl leading-[1.05] text-transparent sm:text-7xl">
+                {copy.title}
               </h1>
               <p className="font-serif text-xl italic text-white/85 sm:text-2xl">
-                One year of light, laughter, and love.
+                {copy.tagline}
               </p>
               <button
                 type="button"
                 onClick={onNext}
-                className="mt-4 inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-8 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98]"
+                className="mt-4 inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-8 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98]"
               >
                 Buka Surat
               </button>
@@ -805,26 +825,26 @@ export default function ExperienceScene({
 
           {active === 3 && (
             <motion.div key="scene-3" {...fade} transition={{ duration: 0.9, ease: "easeOut" }} className="flex w-full flex-col items-center gap-8 text-center">
-              <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
+              <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
                 A Universe of Love
               </span>
-              <h2 className="text-shadow-lg font-display text-3xl text-[#f6e3b2] sm:text-5xl">
-                Happy First Birthday, Vanka
+              <h2 className="text-shadow-lg font-display text-3xl text-[color:var(--vu-accent-soft)] sm:text-5xl">
+                {copy.happyBirthday}
               </h2>
               <p className="font-serif text-lg leading-relaxed text-white/75 sm:text-xl">
-                In your first year you taught the sky around us how to glow.
+                {copy.closingLine}{" "}
                 Every laugh, every sleepy smile, every tiny step became a star —
                 and this whole universe was built so that none of them would
                 ever be forgotten.
               </p>
-              <p className="text-shadow max-w-xl font-script text-2xl text-[#f0d9a4] sm:text-3xl">
+              <p className="text-shadow max-w-xl font-script text-2xl text-[color:var(--vu-accent-script)] sm:text-3xl">
                 {"For every chapter of your life, my love will always be here."}
               </p>
               <div className="mt-2 flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
                 <button
                   type="button"
                   onClick={onRestart}
-                  className="inline-flex items-center justify-center gap-3 rounded-full border border-[#e9c67c]/45 px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-[#f6e3b2] transition duration-300 hover:border-[#e9c67c] hover:text-[#fdf3d8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+                  className="inline-flex items-center justify-center gap-3 rounded-full border border-[color:var(--vu-accent)]/45 px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--vu-accent-soft)] transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-text)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
                 >
                   Relive It From the Start
                 </button>
@@ -847,7 +867,7 @@ export default function ExperienceScene({
           onClick={onPrev}
           disabled={active === 0}
           aria-label="Previous scene"
-          className="rounded-full border border-white/20 px-3 py-2.5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/70 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] disabled:cursor-not-allowed disabled:opacity-35 sm:px-5 sm:text-xs sm:tracking-[0.2em]"
+          className="rounded-full border border-white/20 px-3 py-2.5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/70 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] disabled:cursor-not-allowed disabled:opacity-35 sm:px-5 sm:text-xs sm:tracking-[0.2em]"
         >
           ← Previous
         </button>
@@ -858,7 +878,7 @@ export default function ExperienceScene({
               key={label}
               aria-hidden="true"
               className={`h-2 rounded-full transition-all duration-500 ${
-                i === active ? "w-7 bg-gradient-to-r from-[#c99b53] to-[#f6e3b2]" : "w-2 bg-white/25"
+                i === active ? "w-7 bg-gradient-to-r from-[color:var(--vu-accent-deep)] to-[color:var(--vu-accent-soft)]" : "w-2 bg-white/25"
               }`}
             />
           ))}
@@ -872,11 +892,12 @@ export default function ExperienceScene({
           onClick={onNext}
           disabled={active === SCENE_COUNT - 1}
           aria-label="Next scene"
-          className="rounded-full border border-white/20 px-3 py-2.5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/70 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] disabled:cursor-not-allowed disabled:opacity-35 sm:px-5 sm:text-xs sm:tracking-[0.2em]"
+          className="rounded-full border border-white/20 px-3 py-2.5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/70 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)] disabled:cursor-not-allowed disabled:opacity-35 sm:px-5 sm:text-xs sm:tracking-[0.2em]"
         >
           Next →
         </button>
       </div>
     </div>
+    </ExperienceCopyContext.Provider>
   );
 }

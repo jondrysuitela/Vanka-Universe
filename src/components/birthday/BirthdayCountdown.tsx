@@ -10,6 +10,8 @@ import {
   countdownSecondsUntil,
   formatCountdown,
 } from "@/lib/birthday/countdown";
+import { experienceCopy, experienceThemeStyle } from "@/lib/birthday/experience-theme";
+import { FIRST_THEME_AGE } from "@/lib/birthday/theme-registry";
 
 const FIREWORKS = [
   { x: 16, y: 28, delay: 0.05, color: "#f6d77a" },
@@ -30,13 +32,17 @@ export default function BirthdayCountdown({
   now,
   onOpenGift,
   onClose,
+  age = FIRST_THEME_AGE,
 }: {
   revealAt: number;
   now: number;
   onOpenGift: () => void;
   onClose?: () => void;
+  /** Edition age (1–17) being counted down to. Defaults to the first edition. */
+  age?: number;
 }) {
   const reduce = useReducedMotion();
+  const copy = experienceCopy(age);
   const [celebrationReady, setCelebrationReady] = useState(false);
   const celebrating = now >= revealAt;
   const seconds = countdownSecondsUntil(revealAt, now);
@@ -55,14 +61,15 @@ export default function BirthdayCountdown({
       role="dialog"
       aria-modal="true"
       aria-labelledby="birthday-countdown-title"
-      className="fixed inset-0 z-[200] flex min-h-dvh items-center justify-center overflow-hidden bg-[#04060f] px-5 py-10 text-center"
+      className="fixed inset-0 z-[200] flex min-h-dvh items-center justify-center overflow-hidden bg-[color:var(--vu-void)] px-5 py-10 text-center"
+      style={experienceThemeStyle(age)}
     >
       {onClose && (
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup preview countdown"
-          className="absolute right-5 top-5 z-20 rounded-full border border-white/20 bg-[#0b1226]/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#fdf3d8] backdrop-blur-md transition hover:border-[#e9c67c]/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+          className="absolute right-5 top-5 z-20 rounded-full border border-white/20 bg-[color:var(--vu-primary)]/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--vu-text)] backdrop-blur-md transition hover:border-[color:var(--vu-accent)]/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
         >
           Tutup preview
         </button>
@@ -74,8 +81,8 @@ export default function BirthdayCountdown({
       {celebrationReady && <BirthdayAmbientEffects />}
 
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center">
-        <p className="font-sans text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-[#e9c67c] sm:text-xs">
-          Vanka&apos;s First Universe
+        <p className="font-sans text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-[color:var(--vu-accent)] sm:text-xs">
+          {copy.title}
         </p>
 
         <motion.div
@@ -90,7 +97,7 @@ export default function BirthdayCountdown({
             transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
             style={{
               background:
-                "radial-gradient(circle, rgba(233,198,124,0.28) 0%, rgba(139,92,246,0.12) 42%, transparent 72%)",
+                "radial-gradient(circle, rgba(var(--vu-accent-rgb),0.28) 0%, rgba(139,92,246,0.12) 42%, transparent 72%)",
               filter: "blur(18px)",
             }}
           />
@@ -185,7 +192,7 @@ export default function BirthdayCountdown({
         >
           <h1
             id="birthday-countdown-title"
-            className="font-display text-2xl text-[#fdf3d8] sm:text-4xl"
+            className="font-display text-2xl text-[color:var(--vu-text)] sm:text-4xl"
           >
             {celebrating ? "Jam dua belas tepat!" : "Menuju ulang tahun Vanka"}
           </h1>
@@ -197,7 +204,7 @@ export default function BirthdayCountdown({
           {!celebrating ? (
             <motion.p
               key={seconds}
-              className="mt-5 font-display text-5xl tabular-nums text-[#f6d77a] sm:text-6xl"
+              className="mt-5 font-display text-5xl tabular-nums text-[color:var(--vu-accent-glow)] sm:text-6xl"
               initial={reduce ? undefined : { opacity: 0.6, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.25 }}
@@ -205,7 +212,7 @@ export default function BirthdayCountdown({
               {formatCountdown(seconds)}
             </motion.p>
           ) : (
-            <p className="mt-5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.35em] text-[#f6d77a] sm:text-xs">
+            <p className="mt-5 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.35em] text-[color:var(--vu-accent-glow)] sm:text-xs">
               27 Oktober · 00.00 WIT
             </p>
           )}
@@ -225,7 +232,7 @@ export default function BirthdayCountdown({
               transition={{ duration: 3.6, ease: "easeOut" }}
               style={{
                 background:
-                  "radial-gradient(ellipse at 50% 42%, rgba(255,248,220,0.9) 0%, rgba(246,215,122,0.38) 18%, rgba(139,92,246,0.28) 42%, rgba(4,6,15,0) 76%)",
+                  "radial-gradient(ellipse at 50% 42%, rgba(255,248,220,0.9) 0%, rgba(var(--vu-accent-glow-rgb),0.38) 18%, rgba(139,92,246,0.28) 42%, rgba(var(--vu-void-rgb),0) 76%)",
               }}
             />
             {!reduce &&
@@ -311,15 +318,15 @@ export default function BirthdayCountdown({
               transition={{ delay: reduce ? 0 : 0.35, duration: reduce ? 0 : 1.05, ease: "easeOut" }}
               className="relative z-10 mt-6 flex flex-col items-center"
             >
-              <p className="mb-3 rounded-full border border-[#f6d77a]/45 bg-[#0b1226]/65 px-4 py-1.5 font-sans text-[0.58rem] font-bold uppercase tracking-[0.38em] text-[#f6d77a] shadow-[0_0_28px_-8px_rgba(246,215,122,0.8)] sm:text-[0.68rem]">
+              <p className="mb-3 rounded-full border border-[color:var(--vu-accent-glow)]/45 bg-[color:var(--vu-primary)]/65 px-4 py-1.5 font-sans text-[0.58rem] font-bold uppercase tracking-[0.38em] text-[color:var(--vu-accent-glow)] shadow-[0_0_28px_-8px_rgba(var(--vu-accent-glow-rgb),0.8)] sm:text-[0.68rem]">
                 A new orbit begins
               </p>
-              <h2 className="bg-gradient-to-b from-white via-[#fff0c4] to-[#e9c67c] bg-clip-text font-display text-3xl leading-tight text-transparent drop-shadow-[0_0_28px_rgba(246,215,122,0.55)] sm:text-5xl">
+              <h2 className="bg-gradient-to-b from-white via-[color:var(--vu-accent-cream)] to-[color:var(--vu-accent)] bg-clip-text font-display text-3xl leading-tight text-transparent drop-shadow-[0_0_28px_rgba(var(--vu-accent-glow-rgb),0.55)] sm:text-5xl">
                 Selamat Ulang Tahun,
                 <span className="mt-1 block text-4xl sm:text-6xl">Vanka ✨</span>
               </h2>
               <p className="mt-4 max-w-md font-serif text-sm leading-relaxed text-white/85 sm:text-base">
-                Satu tahun pertama di antara bintang dimulai. Seluruh semesta merayakanmu.
+                {copy.celebrationLine}
               </p>
             </motion.div>
             {celebrationReady && (
@@ -329,7 +336,7 @@ export default function BirthdayCountdown({
                 initial={reduce ? { opacity: 1 } : { opacity: 0, y: 22, scale: 0.92 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: reduce ? 0 : 0.75, ease: "easeOut" }}
-                className="relative z-10 mt-7 inline-flex items-center justify-center gap-3 rounded-full border border-[#fff0c4]/80 bg-gradient-to-b from-white via-[#f6d77a] to-[#bd8b48] px-10 py-4 font-sans text-xs font-bold uppercase tracking-[0.24em] text-[#241809] shadow-[0_0_70px_-10px_rgba(246,215,122,1)] transition hover:scale-[1.04] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#fdf3d8] sm:text-sm"
+                className="relative z-10 mt-7 inline-flex items-center justify-center gap-3 rounded-full border border-[color:var(--vu-accent-cream)]/80 bg-gradient-to-b from-white via-[color:var(--vu-accent-glow)] to-[#bd8b48] px-10 py-4 font-sans text-xs font-bold uppercase tracking-[0.24em] text-[#241809] shadow-[0_0_70px_-10px_rgba(var(--vu-accent-glow-rgb),1)] transition hover:scale-[1.04] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-text)] sm:text-sm"
               >
                 <span aria-hidden="true">✦</span>
                 Buka Kado Vanka

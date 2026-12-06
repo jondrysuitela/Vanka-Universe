@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import BirthdayExperiencePlayer from "@/components/birthday/BirthdayExperiencePlayer";
+import BirthdayExperiencePlayer, {
+  resolveThemeAge,
+} from "@/components/birthday/BirthdayExperiencePlayer";
+import { experienceThemeStyle } from "@/lib/birthday/experience-theme";
 import { resolveExperienceParams } from "@/lib/birthday/experience-params";
 import {
   FIRST_EXPERIENCE_OPEN_LABEL,
@@ -41,8 +44,14 @@ export default function BirthdayExperiencePage() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  // The backdrop follows the edition being shown (age 1 until the URL is read).
+  const themeAge =
+    plan === null
+      ? 1
+      : resolveThemeAge(plan.useDraft, plan.age, plan.useDraft ? null : plan.editionAge, new Date());
+
   return (
-    <main className="relative min-h-dvh">
+    <main className="relative min-h-dvh" style={experienceThemeStyle(themeAge)}>
       {/* shared night-sky backdrop */}
       <div aria-hidden="true" className="cosmos-sky absolute inset-0" />
       <div aria-hidden="true" className="cosmos-aurora-a absolute -top-32 left-[8%] h-[55vmin] w-[55vmin]" />
@@ -66,10 +75,10 @@ export default function BirthdayExperiencePage() {
       */}
       {open === false && (
         <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center gap-6 px-6 text-center">
-          <span className="rounded-full border border-[#e9c67c]/45 bg-[#0b1226]/70 px-5 py-2 font-sans text-[0.65rem] font-medium uppercase tracking-[0.4em] text-[#f6e3b2] backdrop-blur-md">
+          <span className="rounded-full border border-[color:var(--vu-accent)]/45 bg-[color:var(--vu-primary)]/70 px-5 py-2 font-sans text-[0.65rem] font-medium uppercase tracking-[0.4em] text-[color:var(--vu-accent-soft)] backdrop-blur-md">
             Masih Dijaga
           </span>
-          <h1 className="text-shadow-lg font-display text-3xl leading-snug text-[#f6e3b2] sm:text-4xl">
+          <h1 className="text-shadow-lg font-display text-3xl leading-snug text-[color:var(--vu-accent-soft)] sm:text-4xl">
             {FIRST_EXPERIENCE_OPEN_LABEL}
           </h1>
           <p role="status" className="font-serif text-lg leading-relaxed text-white/75">
@@ -80,7 +89,7 @@ export default function BirthdayExperiencePage() {
           </p>
           <Link
             href="/"
-            className="mt-2 inline-flex items-center justify-center rounded-full border border-white/25 px-8 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-white/80 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+            className="mt-2 inline-flex items-center justify-center rounded-full border border-white/25 px-8 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.24em] text-white/80 transition duration-300 hover:border-[color:var(--vu-accent)] hover:text-[color:var(--vu-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
           >
             ← Kembali ke Vanka Universe
           </Link>

@@ -22,7 +22,9 @@ import {
   type GalleryItem,
 } from "@/lib/birthday/gallery/client-sync";
 import { loadPublicExperience } from "@/lib/birthday/public-experience";
-import { birthdayYear } from "@/lib/birthday/theme-registry";
+import { latestRevealedCycle } from "@/lib/birthday/cycle";
+import { experienceThemeStyle } from "@/lib/birthday/experience-theme";
+import { FIRST_THEME_AGE, birthdayYear } from "@/lib/birthday/theme-registry";
 
 /**
  * The birthday experience itself — one player, used in TWO places:
@@ -43,8 +45,30 @@ import { birthdayYear } from "@/lib/birthday/theme-registry";
  *  3. PUBLIC DEFAULT (`editionAge === null`): the newest revealed edition.
  *
  * When the server letter cannot be read, the bundled default letter is shown —
- * the author's own text. It is never an empty screen and never invented filler.
+ * the author's own text — but ONLY for the first edition (it is the age-1
+ * letter). Any other edition shows the honest "Surat belum tersedia." state
+ * instead of the first birthday's letter.
+ *
+ * Look and copy follow the edition being shown (`themeAge`): colours come from
+ * `experienceThemeStyle(themeAge)` on the root element, copy from the scenes'
+ * `age` prop.
  */
+
+/**
+ * The edition whose look/copy/music is shown. An explicit edition wins; an
+ * admin draft uses its own age; the public default is the newest revealed
+ * edition (the same one the server picks), falling back to the draft age.
+ */
+export function resolveThemeAge(
+  draftPreview: boolean,
+  draftAge: number,
+  editionAge: number | null,
+  now: Date,
+): number {
+  if (editionAge !== null) return editionAge;
+  if (draftPreview) return draftAge;
+  return latestRevealedCycle(now)?.age ?? draftAge;
+}
 
 export interface BirthdayExperiencePlayerProps {
   /** Admin draft preview (`?preview=1` / `full=1` / `letter=1`). */
@@ -91,7 +115,12 @@ export default function BirthdayExperiencePlayer({
    * scene, which also changes on an admin jump straight to the letter.
    */
   const [musicStarted, setMusicStarted] = useState(false);
-  const [letterDraft, setLetterDraft] = useState<LetterDraft>(DEFAULT_LETTER_DRAFT);
+  const [themeAge] = useState(() =>
+    resolveThemeAge(draftPreview, draftAge, editionAge, new Date()),
+  );
+  const [letterDraft, setLetterDraft] = useState<LetterDraft>(
+    themeAge === FIRST_THEME_AGE ? DEFAULT_LETTER_DRAFT : EMPTY_LETTER_DRAFT,
+  );
   const [letterPreview, setLetterPreview] = useState(false);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
 
@@ -131,8 +160,8 @@ export default function BirthdayExperiencePlayer({
           if (experience.letterDraft) setLetterDraft(experience.letterDraft);
           setGalleryItems(experience.galleryItems);
         } catch {
-          // The loader never throws; this is a belt-and-braces guard. The bundled
-          // default letter and the honest placeholder stay in place.
+          // The loader never throws; this is a belt-and-braces guard. The initial
+          // letter (age-1 default, or the honest empty state) stays in place.
         }
         if (active) setReady(true);
       })();
@@ -198,9 +227,11 @@ export default function BirthdayExperiencePlayer({
     <div
       className={
         overlay
-          ? "fixed inset-0 z-[200] w-full overflow-y-auto bg-[#04060f]"
+          ? "fixed inset-0 z-[200] w-full overflow-y-auto bg-[color:var(--vu-void)]"
           : "relative min-h-dvh"
       }
+      style={experienceThemeStyle(themeAge)}
+      data-theme-age={themeAge}
     >
       {overlay && (
         <>
@@ -215,7 +246,7 @@ export default function BirthdayExperiencePlayer({
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-5 z-40 rounded-full border border-[#e9c67c]/40 bg-[#0b1226]/80 px-4 py-2 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-[#f6e3b2] backdrop-blur-md transition duration-300 hover:border-[#e9c67c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+          className="absolute right-4 top-5 z-40 rounded-full border border-[color:var(--vu-accent)]/40 bg-[color:var(--vu-primary)]/80 px-4 py-2 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-[color:var(--vu-accent-soft)] backdrop-blur-md transition duration-300 hover:border-[color:var(--vu-accent)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
         >
           Tutup ✕
         </button>
@@ -227,8 +258,8 @@ export default function BirthdayExperiencePlayer({
       */}
       {ready && (
         <ExperienceMusic
-          age={editionAge ?? draftAge}
-          editionYear={editionYear ?? birthdayYear(editionAge ?? draftAge)}
+          age={themeAge}
+          editionYear={editionYear ?? birthdayYear(themeAge)}
           started={playbackStarted}
           adminPreview={draftPreview}
           overlay={overlay}
@@ -238,7 +269,7 @@ export default function BirthdayExperiencePlayer({
       {!overlay && draftPreview && (
         <Link
           href="/admin/birthday"
-          className="absolute left-4 top-5 z-30 rounded-full border border-[#e9c67c]/40 bg-[#0b1226]/80 px-4 py-2 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-[#f6e3b2] backdrop-blur-md transition duration-300 hover:border-[#e9c67c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+          className="absolute left-4 top-5 z-30 rounded-full border border-[color:var(--vu-accent)]/40 bg-[color:var(--vu-primary)]/80 px-4 py-2 font-sans text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-[color:var(--vu-accent-soft)] backdrop-blur-md transition duration-300 hover:border-[color:var(--vu-accent)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent)]"
         >
           ← Back to admin
         </Link>
@@ -256,9 +287,14 @@ export default function BirthdayExperiencePlayer({
             thumbnail={letterDraft.thumbnail}
             galleryItems={galleryItems}
             mediaSrc={mediaSrc}
+            age={themeAge}
           />
         ) : (
-          <GiftBoxIntro onOpen={() => setRevealed(true)} onReveal={() => setMusicStarted(true)} />
+          <GiftBoxIntro
+            age={themeAge}
+            onOpen={() => setRevealed(true)}
+            onReveal={() => setMusicStarted(true)}
+          />
         ))}
     </div>
   );

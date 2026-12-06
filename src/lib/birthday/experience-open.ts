@@ -1,4 +1,11 @@
-import { cycleForDate, isCycleRevealed, type BirthdayCycle } from "@/lib/birthday/cycle";
+import {
+  FIRST_CYCLE_YEAR,
+  LAST_CYCLE_YEAR,
+  cycleForDate,
+  cycleWindowForYear,
+  isCycleRevealed,
+  type BirthdayCycle,
+} from "@/lib/birthday/cycle";
 import {
   FIRST_THEME_AGE,
   birthdayYear,
@@ -52,6 +59,21 @@ export function birthdayDayCycle(now: Date): BirthdayCycle | null {
   if (time < cycle.revealAt.getTime()) return null;
   if (time >= cycle.uploadEnd.getTime()) return null;
   return cycle;
+}
+
+/**
+ * The cycle the landing-page countdown is about: the one being celebrated
+ * today, else the next birthday still to come. `null` after the last edition.
+ */
+export function countdownCycle(now: Date): BirthdayCycle | null {
+  const today = birthdayDayCycle(now);
+  if (today) return today;
+  const time = now.getTime();
+  for (let year = FIRST_CYCLE_YEAR; year <= LAST_CYCLE_YEAR; year += 1) {
+    const window = cycleWindowForYear(year);
+    if (window && window.revealAt.getTime() > time) return window;
+  }
+  return null;
 }
 
 /** Which public phase `now` is in. */

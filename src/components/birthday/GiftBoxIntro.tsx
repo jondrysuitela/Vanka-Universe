@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
 import GlitterBurst from "./GlitterBurst";
+import { experienceCopy, formatBirthdayDateEn } from "@/lib/birthday/experience-theme";
+import { FIRST_THEME_AGE } from "@/lib/birthday/theme-registry";
 
 interface GiftBoxIntroProps {
   onOpen: () => void;
@@ -14,6 +16,8 @@ interface GiftBoxIntroProps {
    * start, so it must fire on the click itself, not when the scene changes.
    */
   onReveal?: () => void;
+  /** Edition age (1–17) whose date and title are shown. Defaults to the first edition. */
+  age?: number;
 }
 
 /** Deterministic star burst vectors — no randomness, so SSR/client match. */
@@ -27,7 +31,8 @@ const PARTICLES = Array.from({ length: 14 }, (_, i) => {
  * Purely interactive — never autoplays. Under `prefers-reduced-motion` the
  * decorative motion is skipped but the button and the reveal still work.
  */
-export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
+export default function GiftBoxIntro({ onOpen, onReveal, age = FIRST_THEME_AGE }: GiftBoxIntroProps) {
+  const copy = experienceCopy(age);
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -72,7 +77,7 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
             className="pointer-events-none absolute left-1/2 top-[35%] h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-[400px] sm:w-[400px]"
             style={{
               backgroundImage:
-                "radial-gradient(circle, rgba(247,230,187,0.95) 0%, rgba(233,198,124,0.35) 40%, rgba(233,198,124,0) 70%)",
+                "radial-gradient(circle, rgba(var(--vu-accent-pale-rgb),0.95) 0%, rgba(var(--vu-accent-rgb),0.35) 40%, rgba(var(--vu-accent-rgb),0) 70%)",
             }}
             initial={false}
             animate={opening ? { opacity: 1, scale: 1.1 } : { opacity: 0, scale: 0.35 }}
@@ -85,7 +90,7 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
             PARTICLES.map((p, i) => (
               <motion.span
                 key={i}
-                className="absolute left-1/2 top-[40%] h-1.5 w-1.5 rounded-full bg-[#f7e6bb]"
+                className="absolute left-1/2 top-[40%] h-1.5 w-1.5 rounded-full bg-[color:var(--vu-accent-pale)]"
                 initial={{ opacity: 0, x: 0, y: 0, scale: 0 }}
                 animate={{ opacity: [0, 1, 0], x: p.x, y: p.y, scale: [0, 1.4, 0] }}
                 transition={{ duration: 1.1, delay: p.delay, ease: "easeOut" }}
@@ -93,11 +98,11 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
             ))}
 
           {/* Box base */}
-          <div className="absolute inset-x-0 bottom-0 h-[76%] rounded-lg border border-[#e9c67c]/40 bg-gradient-to-b from-[#1b2f5e] via-[#0f1b3a] to-[#050a18] shadow-[0_32px_60px_-24px_rgba(0,0,0,0.95)]" />
+          <div className="absolute inset-x-0 bottom-0 h-[76%] rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-secondary)] via-[color:var(--vu-box-mid)] to-[color:var(--vu-box-end)] shadow-[0_32px_60px_-24px_rgba(0,0,0,0.95)]" />
 
           {/* Vertical ribbon on the base — loosens as the box opens */}
           <motion.div
-            className="absolute bottom-0 left-1/2 h-[76%] w-[13%] -translate-x-1/2 rounded-sm bg-gradient-to-b from-[#f7e6bb] to-[#c99b53]"
+            className="absolute bottom-0 left-1/2 h-[76%] w-[13%] -translate-x-1/2 rounded-sm bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]"
             style={{ transformOrigin: "top center" }}
             initial={false}
             animate={opening ? { opacity: 0.15, scaleY: 0.15 } : { opacity: 1, scaleY: 1 }}
@@ -118,14 +123,14 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
             }
             transition={{ duration: reduce ? 0 : 0.9, ease: "easeOut" }}
           >
-            <div className="relative h-full w-full rounded-md border border-[#e9c67c]/60 bg-gradient-to-b from-[#2a4a8f] to-[#0d1834] shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)]">
+            <div className="relative h-full w-full rounded-md border border-[color:var(--vu-accent)]/60 bg-gradient-to-b from-[color:var(--vu-box-top)] to-[color:var(--vu-box-low)] shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)]">
               {/* Horizontal ribbon across the lid */}
-              <div className="absolute inset-y-0 left-1/2 w-[11%] -translate-x-1/2 bg-gradient-to-b from-[#f7e6bb] to-[#c99b53]" />
+              <div className="absolute inset-y-0 left-1/2 w-[11%] -translate-x-1/2 bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]" />
               {/* Bow */}
               <div className="absolute -top-[34%] left-1/2 flex -translate-x-1/2 items-center">
-                <span className="h-7 w-11 -rotate-[26deg] rounded-[50%] border border-[#e9c67c]/50 bg-gradient-to-br from-[#f7e6bb] to-[#c99b53]" />
-                <span className="-ml-2 h-7 w-11 rotate-[26deg] rounded-[50%] border border-[#e9c67c]/50 bg-gradient-to-bl from-[#f7e6bb] to-[#c99b53]" />
-                <span className="absolute left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[#fdf3d8] shadow-[0_0_12px_rgba(247,230,187,0.9)]" />
+                <span className="h-7 w-11 -rotate-[26deg] rounded-[50%] border border-[color:var(--vu-accent)]/50 bg-gradient-to-br from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]" />
+                <span className="-ml-2 h-7 w-11 rotate-[26deg] rounded-[50%] border border-[color:var(--vu-accent)]/50 bg-gradient-to-bl from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-deep)]" />
+                <span className="absolute left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[color:var(--vu-text)] shadow-[0_0_12px_rgba(var(--vu-accent-pale-rgb),0.9)]" />
               </div>
             </div>
           </motion.div>
@@ -134,11 +139,11 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
 
       {/* Copy + action */}
       <div className="flex flex-col items-center gap-4">
-        <span className="rounded-full border border-[#e9c67c]/45 bg-[#0b1226]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[#f6e3b2] backdrop-blur-md">
-          27 October 2026
+        <span className="rounded-full border border-[color:var(--vu-accent)]/45 bg-[color:var(--vu-primary)]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[color:var(--vu-accent-soft)] backdrop-blur-md">
+          {formatBirthdayDateEn(age)}
         </span>
-        <h1 className="gold-glow bg-gradient-to-b from-[#fdf3d8] via-[#eecb8b] to-[#c99b53] bg-clip-text font-display text-4xl leading-[1.05] text-transparent sm:text-6xl">
-          Vanka&apos;s First Universe
+        <h1 className="gold-glow bg-gradient-to-b from-[color:var(--vu-text)] via-[color:var(--vu-accent-light)] to-[color:var(--vu-accent-deep)] bg-clip-text font-display text-4xl leading-[1.05] text-transparent sm:text-6xl">
+          {copy.title}
         </h1>
         <p className="max-w-md font-serif text-lg italic text-white/80 sm:text-xl">
           Something magical is waiting for you…
@@ -147,8 +152,8 @@ export default function GiftBoxIntro({ onOpen, onReveal }: GiftBoxIntroProps) {
           type="button"
           onClick={handleOpen}
           disabled={opening}
-          aria-label="Buka hadiah dan mulai cerita ulang tahun pertama Vanka"
-          className="mt-2 inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+          aria-label={`Buka hadiah dan mulai cerita ${copy.birthdayId} Vanka`}
+          className="mt-2 inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {opening ? "Membuka…" : "Buka Hadiah"}
         </button>

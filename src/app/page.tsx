@@ -11,13 +11,13 @@ import {
   countdownRefreshDelay,
 } from "@/lib/birthday/countdown";
 import {
-  FIRST_EXPERIENCE_YEAR,
   FIRST_EXPERIENCE_OPEN_LABEL,
   birthdayDayCycle,
+  countdownCycle,
   publicExperiencePhase,
   type PublicExperiencePhase,
 } from "@/lib/birthday/experience-open";
-import { cycleWindowForYear, type BirthdayCycle } from "@/lib/birthday/cycle";
+import type { BirthdayCycle } from "@/lib/birthday/cycle";
 
 type Chapter = {
   eyebrow: string;
@@ -124,10 +124,13 @@ export default function Home() {
   const [countdownStarted, setCountdownStarted] = useState(false);
   const [countdownDismissed, setCountdownDismissed] = useState(false);
   const [openExperienceFromCountdown, setOpenExperienceFromCountdown] = useState(false);
+  /** The birthday the countdown is about: today's, else the next one to come. */
+  const [countdownTarget, setCountdownTarget] = useState<BirthdayCycle | null>(null);
 
   useEffect(() => {
-    const revealAt = cycleWindowForYear(FIRST_EXPERIENCE_YEAR)?.revealAt.getTime();
-    if (revealAt === undefined) return;
+    const target = countdownCycle(new Date());
+    if (target === null) return;
+    const revealAt = target.revealAt.getTime();
 
     let timer: number | null = null;
     let initial = true;
@@ -145,6 +148,7 @@ export default function Home() {
       const celebrating = birthdayDayCycle(now);
       const remaining = revealAt - nowMs;
 
+      setCountdownTarget(target);
       setCountdownNow(nowMs);
       setPhase(publicExperiencePhase(now));
       setTodayCycle(celebrating);
@@ -163,7 +167,7 @@ export default function Home() {
         }
         timer = window.setTimeout(update, countdownRefreshDelay(revealAt, nowMs));
       } else if (celebrating) {
-        if (countdownWasEntered && celebrating.year === FIRST_EXPERIENCE_YEAR) {
+        if (countdownWasEntered && celebrating.year === target.year) {
           setCountdownStarted(true);
         }
         timer = window.setTimeout(
@@ -184,16 +188,15 @@ export default function Home() {
     };
   }, []);
 
-  const firstExperienceCycle = cycleWindowForYear(FIRST_EXPERIENCE_YEAR);
-  const revealAt = firstExperienceCycle?.revealAt.getTime() ?? null;
+  const revealAt = countdownTarget?.revealAt.getTime() ?? null;
   const countdownVisible =
     countdownStarted &&
     !countdownDismissed &&
     countdownNow !== null &&
     revealAt !== null &&
-    (countdownNow < revealAt || todayCycle?.year === FIRST_EXPERIENCE_YEAR);
+    (countdownNow < revealAt || todayCycle?.year === countdownTarget?.year);
   const experienceCycle =
-    todayCycle ?? (countdownStarted || overlayOpen ? firstExperienceCycle : null);
+    todayCycle ?? (countdownStarted || overlayOpen ? countdownTarget : null);
 
   // Close the announcement with Escape, like any other dialog.
   useEffect(() => {
@@ -550,6 +553,7 @@ export default function Home() {
         <BirthdayCountdown
           revealAt={revealAt}
           now={countdownNow}
+          age={countdownTarget?.age}
           onOpenGift={() => {
             setCountdownDismissed(true);
             setOpenExperienceFromCountdown(true);
@@ -570,7 +574,7 @@ export default function Home() {
             editionAge={experienceCycle.age}
             editionYear={experienceCycle.year}
             autoStartMusic={
-              experienceCycle.year === FIRST_EXPERIENCE_YEAR &&
+              experienceCycle.year === countdownTarget?.year &&
               countdownNow !== null &&
               countdownNow >= experienceCycle.revealAt.getTime()
             }

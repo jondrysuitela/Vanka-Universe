@@ -16,6 +16,45 @@
   --gold-soft: #f6e3b2;
   --gold: #e9c67c;
   --gold-deep: #c99b53;
+
+  /*
+   * Birthday experience theme tokens. These are the age-1 values; the
+   * experience root overrides them per edition with
+   * `experienceThemeStyle(age)` (src/lib/birthday/experience-theme.ts).
+   * Keep in sync with `AGE_ONE_TONES` (checked by experience-theme.test.ts).
+   */
+  --vu-accent: #e9c67c;
+  --vu-accent-rgb: 233,198,124;
+  --vu-accent-soft: #f6e3b2;
+  --vu-accent-pale: #f7e6bb;
+  --vu-accent-pale-rgb: 247,230,187;
+  --vu-accent-light: #eecb8b;
+  --vu-accent-glow: #f6d77a;
+  --vu-accent-glow-rgb: 246,215,122;
+  --vu-accent-cream: #fff0c4;
+  --vu-accent-deep: #c99b53;
+  --vu-accent-warm: #d8ab5e;
+  --vu-accent-script: #f0d9a4;
+  --vu-on-accent: #20160a;
+  --vu-text: #fdf3d8;
+  --vu-text-rgb: 253,243,216;
+  --vu-primary: #0b1226;
+  --vu-primary-rgb: 11,18,38;
+  --vu-secondary: #1b2f5e;
+  --vu-surface: #0a1330;
+  --vu-void: #04060f;
+  --vu-void-rgb: 4,6,15;
+  --vu-box-top: #2a4a8f;
+  --vu-box-low: #0d1834;
+  --vu-box-mid: #0f1b3a;
+  --vu-box-end: #050a18;
+  --vu-envelope-top: #16264d;
+  --vu-envelope-flap: #24407f;
+  --vu-sky-1: #14264f;
+  --vu-sky-2: #0a1433;
+  --vu-sky-3: #070d1f;
+  --vu-aurora-a-rgb: 99,102,241;
+  --vu-aurora-b-rgb: 56,189,248;
 }
 
 @theme inline {
@@ -86,10 +125,10 @@ html {
 .cosmos-sky {
   background: radial-gradient(
     ellipse 120% 85% at 50% -15%,
-    #14264f 0%,
-    #0a1433 38%,
-    #070d1f 68%,
-    #04060f 100%
+    var(--vu-sky-1) 0%,
+    var(--vu-sky-2) 38%,
+    var(--vu-sky-3) 68%,
+    var(--vu-void) 100%
   );
 }
 
@@ -101,17 +140,17 @@ html {
 }
 
 .cosmos-aurora-a {
-  background: radial-gradient(circle at center, rgba(99, 102, 241, 0.4) 0%, transparent 68%);
+  background: radial-gradient(circle at center, rgba(var(--vu-aurora-a-rgb), 0.4) 0%, transparent 68%);
   filter: blur(70px);
 }
 
 .cosmos-aurora-b {
-  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.3) 0%, transparent 68%);
+  background: radial-gradient(circle at center, rgba(var(--vu-aurora-b-rgb), 0.3) 0%, transparent 68%);
   filter: blur(85px);
 }
 
 .cosmos-aurora-c {
-  background: radial-gradient(circle at center, rgba(233, 198, 124, 0.26) 0%, transparent 70%);
+  background: radial-gradient(circle at center, rgba(var(--vu-accent-rgb), 0.26) 0%, transparent 70%);
   filter: blur(95px);
 }
 
@@ -120,11 +159,11 @@ html {
 }
 
 .cosmos-divider {
-  background: linear-gradient(to right, transparent, rgba(233, 198, 124, 0.65), transparent);
+  background: linear-gradient(to right, transparent, rgba(var(--vu-accent-rgb), 0.65), transparent);
 }
 
 .gold-glow {
-  filter: drop-shadow(0 0 22px rgba(233, 198, 124, 0.35));
+  filter: drop-shadow(0 0 22px rgba(var(--vu-accent-rgb), 0.35));
 }
 
 @keyframes star-twinkle {

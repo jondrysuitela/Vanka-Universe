@@ -61,8 +61,8 @@ function buildSparks(seed: number, count: number): Spark[] {
 }
 
 const TONE_COLOR: Record<Spark["tone"], string> = {
-  gold: "#e9c67c",
-  warm: "#f7e6bb",
+  gold: "var(--vu-accent)",
+  warm: "var(--vu-accent-pale)",
   white: "#f4f7ff",
 };
 
@@ -123,7 +123,7 @@ export default function GlitterBurst({
             className="absolute left-1/2 top-1/2 h-[140vmax] w-[140vmax] -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{
               backgroundImage:
-                "radial-gradient(circle, rgba(253,243,216,0.92) 0%, rgba(233,198,124,0.42) 26%, rgba(233,198,124,0.10) 52%, rgba(233,198,124,0) 72%)",
+                "radial-gradient(circle, rgba(var(--vu-text-rgb),0.92) 0%, rgba(var(--vu-accent-rgb),0.42) 26%, rgba(var(--vu-accent-rgb),0.10) 52%, rgba(var(--vu-accent-rgb),0) 72%)",
             }}
             initial={{ opacity: 0, scale: 0.15 }}
             animate={
@@ -173,7 +173,7 @@ export default function GlitterBurst({
             className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(circle at 50% 50%, rgba(253,243,216,0.30) 0%, rgba(11,18,38,0) 65%)",
+                "radial-gradient(circle at 50% 50%, rgba(var(--vu-text-rgb),0.30) 0%, rgba(var(--vu-primary-rgb),0) 65%)",
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: reduce ? [0, 0.25, 0] : [0, 0.55, 0] }}

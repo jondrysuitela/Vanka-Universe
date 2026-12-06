@@ -10,7 +10,7 @@ const FIREWORKS = [
   { x: 28, y: 72, delay: 6.8, color: "#b6f5cd" },
 ] as const;
 
-const COLORS = ["#f6d77a", "#e9c67c", "#fff0c4"] as const;
+const COLORS = ["var(--vu-accent-glow)", "var(--vu-accent)", "var(--vu-accent-cream)"] as const;
 
 export default function BirthdayAmbientEffects() {
   const reduce = useReducedMotion();
