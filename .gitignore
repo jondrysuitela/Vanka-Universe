@@ -24,6 +24,7 @@
 
 # local private media storage (never commit user files)
 /storage/
+/video.mp4
 
 # production
 /build
