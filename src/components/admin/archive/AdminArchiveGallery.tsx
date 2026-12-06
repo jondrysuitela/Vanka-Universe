@@ -27,6 +27,10 @@ import {
   setIntro,
   splitMedia,
   unusedArchiveMedia,
+  autoAddArchiveMedia,
+  galleryMediaIds,
+  readSeenMedia,
+  rememberSeenMedia,
   updatePhoto,
   updateVideo,
   saveGallery,
@@ -191,6 +195,12 @@ export default function AdminArchiveGallery() {
     if (url && uploadObjectUrls.current.delete(url)) URL.revokeObjectURL(url);
   }
 
+  // The load effect runs once; it reads the toast function through a ref.
+  const showToastRef = useRef(showToast);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
   // Initial load: media library + saved gallery. Never overwrites local edits
   // (this only runs on mount, before any edit exists).
   useEffect(() => {
@@ -205,8 +215,23 @@ export default function AdminArchiveGallery() {
       if (saved.status === "ok") {
         setLoadState({ status: "ok", gallery: saved.gallery });
         const state = fromServerGallery(saved.gallery);
-        setGallery(state);
         setBaseline(state);
+        // Archive uploads that were never put in the gallery join it now and
+        // are saved automatically (no manual step). Ones the admin took out
+        // before are remembered and stay out.
+        const storage = typeof window === "undefined" ? undefined : window.localStorage;
+        const fresh =
+          media.status === "ok" ? autoAddArchiveMedia(state, media.files, readSeenMedia(storage)) : [];
+        const next = addAllMedia(state, fresh).state;
+        rememberSeenMedia(storage, galleryMediaIds(next));
+        setGallery(next);
+        if (fresh.length > 0) {
+          showToastRef.current({
+            title: "Media arsip disinkronkan",
+            message: `${fresh.length} media arsip yang sudah diunggah dimasukkan ke galeri dan disimpan otomatis.`,
+            type: "success",
+          });
+        }
       } else {
         setLoadState({ status: saved.status });
       }
@@ -539,6 +564,13 @@ export default function AdminArchiveGallery() {
   const { schedule } = autoSave;
   const canSave = loadState.status === "ok";
 
+  // Remember every file that has been in the gallery, so taking one out
+  // sticks (the next visit does not put it back automatically).
+  useEffect(() => {
+    if (loadState.status !== "ok") return;
+    rememberSeenMedia(window.localStorage, galleryMediaIds(gallery));
+  }, [gallery, loadState.status]);
+
   // Every change to the arrangement is saved on its own shortly after.
   useEffect(() => {
     if (canSave && dirty) schedule();
@@ -587,15 +619,15 @@ export default function AdminArchiveGallery() {
           className="flex flex-col gap-3 rounded-lg border border-sky-300/40 bg-sky-400/10 px-4 py-3 text-xs text-sky-100 sm:flex-row sm:items-center sm:justify-between"
         >
           <span>
-            {unusedArchive.length} media arsip sudah diunggah tetapi belum masuk galeri, jadi belum
-            tampil di Arsip Privat.
+            {unusedArchive.length} media arsip pernah dikeluarkan dari galeri, jadi tidak tampil di
+            Arsip Privat.
           </span>
           <button
             type="button"
             onClick={handleAddAllUnused}
             className="shrink-0 rounded-lg border border-sky-200/50 px-4 py-2 text-xs font-medium text-sky-50 hover:bg-sky-300/10 disabled:opacity-50"
           >
-            Masukkan semua ke galeri
+            Masukkan lagi ke galeri
           </button>
         </div>
       )}

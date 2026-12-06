@@ -4,6 +4,10 @@ import {
   GALLERY_URL,
   MEDIA_URL,
   addAllMedia,
+  autoAddArchiveMedia,
+  galleryMediaIds,
+  readSeenMedia,
+  rememberSeenMedia,
   addPhoto,
   addVideo,
   fromServerGallery,
@@ -374,5 +378,32 @@ describe("bulk-adding archive uploads", () => {
     expect(result.state.photos[0].title).toBe("Ada");
     expect(result.state.videos.map((v) => v.mediaId)).toEqual([VID]);
     expect(start.photos).toHaveLength(1);
+  });
+});
+
+describe("automatic archive sync", () => {
+  const files = [
+    { id: "a", name: "a.mp4", kind: "video" as const, collection: "archive" },
+    { id: "b", name: "b.jpg", kind: "image" as const, collection: "archive" },
+    { id: "c", name: "c.jpg", kind: "image" as const, collection: "birthday" },
+  ];
+  const empty = { introMediaId: null, photos: [], videos: [] };
+
+  it("adds archive uploads never seen in the gallery, skipping removed and birthday ones", () => {
+    expect(autoAddArchiveMedia(empty, files, new Set()).map((f) => f.id)).toEqual(["a", "b"]);
+    expect(autoAddArchiveMedia(empty, files, new Set(["b"])).map((f) => f.id)).toEqual(["a"]);
+  });
+
+  it("remembers gallery ids in storage and survives a broken value", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    };
+    rememberSeenMedia(storage, galleryMediaIds({ introMediaId: "i", photos: [{ mediaId: "b", title: "", description: "", memoryDate: null }], videos: [] }));
+    expect([...readSeenMedia(storage)].sort()).toEqual(["b", "i"]);
+    store.set("vanka.archive.gallery.seen-media", "{not json");
+    expect(readSeenMedia(storage).size).toBe(0);
+    expect(readSeenMedia(undefined).size).toBe(0);
   });
 });

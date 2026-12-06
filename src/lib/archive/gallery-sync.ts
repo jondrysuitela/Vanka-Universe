@@ -221,6 +221,56 @@ export function unusedArchiveMedia(state: GalleryState, files: MediaFile[]): Med
   return files.filter((file) => file.collection === "archive" && !isMediaUsed(state, file.id));
 }
 
+/** Browser key remembering archive media that have already been in the gallery. */
+export const ARCHIVE_SEEN_MEDIA_KEY = "vanka.archive.gallery.seen-media";
+
+/**
+ * Archive uploads to put in the gallery automatically: unused ones that have
+ * never been in the gallery before (`seen`). A file the admin took out of the
+ * gallery is in `seen`, so it is not pushed back in on the next visit.
+ */
+export function autoAddArchiveMedia(
+  state: GalleryState,
+  files: MediaFile[],
+  seen: ReadonlySet<string>,
+): MediaFile[] {
+  return unusedArchiveMedia(state, files).filter((file) => !seen.has(file.id));
+}
+
+/** Every media id the gallery uses (intro, photos, videos). */
+export function galleryMediaIds(state: GalleryState): string[] {
+  return [
+    ...(state.introMediaId ? [state.introMediaId] : []),
+    ...state.photos.map((item) => item.mediaId),
+    ...state.videos.map((item) => item.mediaId),
+  ];
+}
+
+/** Read the remembered ids; a missing or broken value is an empty set. */
+export function readSeenMedia(storage: Pick<Storage, "getItem"> | undefined): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(storage?.getItem(ARCHIVE_SEEN_MEDIA_KEY) ?? "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Remember more ids (best effort: storage may be full or blocked). */
+export function rememberSeenMedia(
+  storage: Pick<Storage, "getItem" | "setItem"> | undefined,
+  ids: Iterable<string>,
+): void {
+  if (!storage) return;
+  const seen = readSeenMedia(storage);
+  for (const id of ids) seen.add(id);
+  try {
+    storage.setItem(ARCHIVE_SEEN_MEDIA_KEY, JSON.stringify([...seen]));
+  } catch {
+    // Not remembered: at worst a removed file is offered again next time.
+  }
+}
+
 /** Append every file in `files` that is not used yet, in order. */
 export function addAllMedia(
   state: GalleryState,
