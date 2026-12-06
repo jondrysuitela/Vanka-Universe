@@ -31,6 +31,11 @@ export interface MediaFile {
   id: string;
   name: string;
   kind: MediaKind;
+  /**
+   * Upload pool, when the server reports it. Only `archive` uploads are added in
+   * bulk to the archive gallery; birthday media are never pulled in implicitly.
+   */
+  collection?: string;
 }
 
 export interface ServerGalleryItem {
@@ -140,7 +145,18 @@ export async function loadMediaFiles(fetcher: FetchLike): Promise<MediaLoadResul
   if (!Array.isArray(data)) return { status: "unavailable" };
   // Keep only well-formed image/video records; a malformed entry is dropped, not
   // silently coerced into a usable file.
-  return { status: "ok", files: data.filter(isMediaFile) };
+  return {
+    status: "ok",
+    files: data.filter(isMediaFile).map((file) => {
+      const collection = (file as { collection?: unknown }).collection;
+      return {
+        id: file.id,
+        name: file.name,
+        kind: file.kind,
+        ...(typeof collection === "string" ? { collection } : {}),
+      };
+    }),
+  };
 }
 
 /** Split the media library into videos and images. */
@@ -189,6 +205,37 @@ export function addVideo(state: GalleryState, mediaId: string): AddMediaResult {
       videos: [...state.videos, { mediaId, title: "", description: "", memoryDate: null }],
     },
   };
+}
+
+/** Add one media file to the gallery under its own kind (image → photo, video → video). */
+export function addMedia(state: GalleryState, media: Pick<MediaFile, "id" | "kind">): AddMediaResult {
+  return media.kind === "video" ? addVideo(state, media.id) : addPhoto(state, media.id);
+}
+
+/**
+ * Archive uploads that are not in the gallery yet (not the intro, not a photo,
+ * not a video). Only `collection === "archive"` files qualify, so birthday
+ * media are never pulled into the private archive implicitly.
+ */
+export function unusedArchiveMedia(state: GalleryState, files: MediaFile[]): MediaFile[] {
+  return files.filter((file) => file.collection === "archive" && !isMediaUsed(state, file.id));
+}
+
+/** Append every file in `files` that is not used yet, in order. */
+export function addAllMedia(
+  state: GalleryState,
+  files: ReadonlyArray<Pick<MediaFile, "id" | "kind">>,
+): { state: GalleryState; added: number } {
+  let next = state;
+  let added = 0;
+  for (const file of files) {
+    const result = addMedia(next, file);
+    if (result.ok) {
+      next = result.state;
+      added += 1;
+    }
+  }
+  return { state: next, added };
 }
 
 /** Remove a photo from the gallery. The source file is never touched. */

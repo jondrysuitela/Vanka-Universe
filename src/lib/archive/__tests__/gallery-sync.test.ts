@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   GALLERY_URL,
   MEDIA_URL,
+  addAllMedia,
   addPhoto,
   addVideo,
   fromServerGallery,
@@ -20,6 +21,7 @@ import {
   setIntro,
   splitMedia,
   toGalleryBody,
+  unusedArchiveMedia,
   updatePhoto,
   updateVideo,
   type FetchLike,
@@ -328,5 +330,49 @@ describe("messages", () => {
     expect(galleryLoadNote("not_migrated").message).toContain("bukan galeri kosong");
     expect(galleryLoadNote("unavailable").type).toBe("error");
     expect(galleryLoadNote("unauthorized").type).toBe("error");
+  });
+});
+
+describe("bulk-adding archive uploads", () => {
+  const files: MediaFile[] = [
+    { id: IMG_A, name: "a.jpg", kind: "image", collection: "archive" },
+    { id: VID, name: "v.mp4", kind: "video", collection: "archive" },
+    { id: IMG_B, name: "b.jpg", kind: "image", collection: "birthday" },
+  ];
+
+  it("keeps the upload pool reported by the server", async () => {
+    const { fetcher } = fakeFetcher([
+      {
+        status: 200,
+        body: { data: [{ id: IMG_A, name: "a.jpg", kind: "image", collection: "archive", storageKey: "x" }] },
+      },
+    ]);
+    const result = await loadMediaFiles(fetcher);
+    expect(result.status === "ok" && result.files).toEqual([
+      { id: IMG_A, name: "a.jpg", kind: "image", collection: "archive" },
+    ]);
+  });
+
+  it("lists only archive uploads that are not used yet", () => {
+    const state: GalleryState = { introMediaId: VID, photos: [], videos: [] };
+    expect(unusedArchiveMedia(state, files).map((f) => f.id)).toEqual([IMG_A]);
+  });
+
+  it("adds each file under its own kind and skips ones already used", () => {
+    const start: GalleryState = {
+      introMediaId: null,
+      photos: [{ mediaId: IMG_A, title: "Ada", description: "", memoryDate: null }],
+      videos: [],
+    };
+    const result = addAllMedia(start, [
+      { id: IMG_A, kind: "image" },
+      { id: VID, kind: "video" },
+      { id: IMG_B, kind: "image" },
+    ]);
+    expect(result.added).toBe(2);
+    expect(result.state.photos.map((p) => p.mediaId)).toEqual([IMG_A, IMG_B]);
+    expect(result.state.photos[0].title).toBe("Ada");
+    expect(result.state.videos.map((v) => v.mediaId)).toEqual([VID]);
+    expect(start.photos).toHaveLength(1);
   });
 });

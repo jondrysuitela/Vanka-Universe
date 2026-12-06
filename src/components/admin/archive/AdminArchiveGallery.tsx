@@ -9,6 +9,7 @@ import { compressForUpload } from "@/lib/media/compress";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 import {
   EMPTY_GALLERY_STATE,
+  addAllMedia,
   addVideo,
   addPhoto,
   fromServerGallery,
@@ -24,6 +25,7 @@ import {
   removeVideo,
   setIntro,
   splitMedia,
+  unusedArchiveMedia,
   updatePhoto,
   updateVideo,
   saveGallery,
@@ -303,7 +305,8 @@ export default function AdminArchiveGallery() {
     setUploadCropIndex(null);
   }
 
-  async function uploadOne(selected: SelectedUpload): Promise<void> {
+  /** Uploads one file and returns its new media id. */
+  async function uploadOne(selected: SelectedUpload): Promise<string> {
     let uploadStage: "compress" | "prepare" | "r2" | "verify" = "compress";
     try {
       const shrunk = await compressForUpload(
@@ -388,6 +391,7 @@ export default function AdminArchiveGallery() {
             `Server gagal memverifikasi unggahan (${responseInfo}).`,
         );
       }
+      return initBody.data.id;
     } catch (error) {
       if (error instanceof Error && !(error instanceof TypeError) && error.message) throw error;
       const messages = {
@@ -406,14 +410,16 @@ export default function AdminArchiveGallery() {
     setUploadError(null);
     const pending = [...uploadSelected];
     const completed: SelectedUpload[] = [];
+    const uploadedMedia: { id: string; kind: UploadKind }[] = [];
     const failed: string[] = [];
     setUploadProgress({ done: 0, total: pending.length, name: pending[0].name });
     try {
       for (const [index, selected] of pending.entries()) {
         setUploadProgress({ done: index, total: pending.length, name: selected.name });
         try {
-          await uploadOne(selected);
+          const id = await uploadOne(selected);
           completed.push(selected);
+          uploadedMedia.push({ id, kind: selected.kind });
         } catch (error) {
           failed.push(
             `${selected.name}: ${error instanceof Error ? error.message : "Upload gagal."}`,
@@ -431,9 +437,12 @@ export default function AdminArchiveGallery() {
 
       if (completed.length > 0) {
         await refreshMedia();
+        // New uploads join the gallery arrangement right away (as unsaved
+        // changes), so they are not left forgotten in the media library.
+        setGallery((current) => addAllMedia(current, uploadedMedia).state);
         showToast({
           title: completed.length === 1 ? "File tersimpan" : "Semua file tersimpan",
-          message: `${completed.length} file berhasil diunggah. Tambahkan ke susunan galeri lalu simpan galeri untuk menampilkannya.`,
+          message: `${completed.length} file diunggah dan ditambahkan ke susunan galeri. Tekan “Simpan ke Server” agar tampil di Arsip Privat.`,
           type: "success",
         });
       }
@@ -453,6 +462,17 @@ export default function AdminArchiveGallery() {
   function requestReload() {
     if (dirty) setConfirmReload(true);
     else void reloadFromServer();
+  }
+
+  function handleAddAllUnused() {
+    const result = addAllMedia(gallery, unusedArchiveMedia(gallery, mediaState.files));
+    if (result.added === 0) return;
+    setGallery(result.state);
+    showToast({
+      title: "Ditambahkan ke galeri",
+      message: `${result.added} media arsip ditambahkan. Tekan “Simpan ke Server” agar tampil di Arsip Privat.`,
+      type: "success",
+    });
   }
 
   function handleAddPhoto(media: MediaFile) {
@@ -507,6 +527,7 @@ export default function AdminArchiveGallery() {
   }
 
   const { videos, images } = splitMedia(mediaState.files);
+  const unusedArchive = unusedArchiveMedia(gallery, mediaState.files);
   const introMedia = gallery.introMediaId
     ? mediaState.files.find((f) => f.id === gallery.introMediaId) ?? null
     : null;
@@ -549,6 +570,25 @@ export default function AdminArchiveGallery() {
           </button>
         </div>
       </div>
+
+      {loadState.status === "ok" && unusedArchive.length > 0 && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-lg border border-sky-300/40 bg-sky-400/10 px-4 py-3 text-xs text-sky-100 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>
+            {unusedArchive.length} media arsip sudah diunggah tetapi belum masuk galeri, jadi belum
+            tampil di Arsip Privat.
+          </span>
+          <button
+            type="button"
+            onClick={handleAddAllUnused}
+            className="shrink-0 rounded-lg border border-sky-200/50 px-4 py-2 text-xs font-medium text-sky-50 hover:bg-sky-300/10"
+          >
+            Masukkan semua ke galeri
+          </button>
+        </div>
+      )}
 
       {dirty && (
         <p role="status" className="rounded-lg border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-xs text-amber-100">
