@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/ui/ToastProvider";
+import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import { compressForUpload } from "@/lib/media/compress";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 import {
@@ -41,7 +42,8 @@ import {
  * - Loads the real media library (`GET /api/media`) and the saved gallery
  *   (`GET /api/archive/gallery`). Nothing is fabricated.
  * - `localStorage` is NEVER the source of truth; edits live in React state and
- *   reach the server only through the explicit "Simpan ke Server" button.
+ *   are saved to the server AUTOMATICALLY shortly after each change (no manual
+ *   save button). A failed save keeps the edits on screen and says so.
  * - A 503 (draft migration not applied) is shown as "not activated", never as an
  *   empty saved gallery. Failed saves keep the in-memory edits intact.
  * - Removing a gallery item removes only its reference; the source media file
@@ -146,7 +148,6 @@ export default function AdminArchiveGallery() {
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
   const [gallery, setGallery] = useState<GalleryState>(EMPTY_GALLERY_STATE);
   const [baseline, setBaseline] = useState<GalleryState>(EMPTY_GALLERY_STATE);
-  const [saving, setSaving] = useState(false);
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const [confirmReload, setConfirmReload] = useState(false);
 
@@ -443,11 +444,13 @@ export default function AdminArchiveGallery() {
 
       if (completed.length > 0) {
         await refreshMedia();
-        // New uploads join the gallery AND are saved to the server right away.
-        // Leaving them as unsaved changes meant they never reached the visitor
-        // archive when "Simpan ke Server" was not pressed afterwards.
-        const next = addAllMedia(galleryRef.current, uploadedMedia).state;
-        await persistGallery(next, `${completed.length} file diunggah dan langsung tampil di Arsip Privat.`);
+        // New uploads join the gallery; the auto-save stores it right after.
+        setGallery((current) => addAllMedia(current, uploadedMedia).state);
+        showToast({
+          title: completed.length === 1 ? "File diunggah" : "Semua file diunggah",
+          message: `${completed.length} file masuk galeri dan tersimpan otomatis ke Arsip Privat.`,
+          type: "success",
+        });
       }
 
       if (failed.length > 0) {
@@ -467,10 +470,10 @@ export default function AdminArchiveGallery() {
     else void reloadFromServer();
   }
 
-  async function handleAddAllUnused() {
+  function handleAddAllUnused() {
     const result = addAllMedia(gallery, unusedArchiveMedia(gallery, mediaState.files));
     if (result.added === 0) return;
-    await persistGallery(result.state, `${result.added} media arsip ditambahkan dan langsung tampil di Arsip Privat.`);
+    setGallery(result.state);
   }
 
   function handleAddPhoto(media: MediaFile) {
@@ -512,38 +515,34 @@ export default function AdminArchiveGallery() {
   }
 
   /**
-   * Put `next` on screen and save it to the server at once. On failure the
-   * arrangement stays on screen as unsaved changes (with the reason), so the
-   * admin can retry with "Simpan ke Server".
+   * Saves the arrangement as it is NOW. If the admin edited again while the
+   * request was running, only the baseline moves to the server's answer; the
+   * newer edits stay on screen and are saved next (they are still "dirty").
    */
-  async function persistGallery(next: GalleryState, savedMessage: string) {
-    setGallery(next);
-    setSaving(true);
-    try {
-      const result = await saveGallery(fetch, next);
-      if (result.status === "saved") {
-        applyServer(result.gallery);
-        showToast({ title: "Tersimpan di Arsip Privat", message: savedMessage, type: "success" });
-      } else {
-        showToast(gallerySaveMessage(result));
-      }
-    } finally {
-      setSaving(false);
+  async function saveNow(): Promise<boolean> {
+    const sent = galleryRef.current;
+    const result = await saveGallery(fetch, sent);
+    if (result.status !== "saved") {
+      showToast(gallerySaveMessage(result));
+      return false;
     }
+    if (galleryStatesEqual(galleryRef.current, sent)) {
+      applyServer(result.gallery);
+    } else {
+      setLoadState({ status: "ok", gallery: result.gallery });
+      setBaseline(fromServerGallery(result.gallery));
+    }
+    return true;
   }
 
-  async function handleSave() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      // Edits stay in memory on failure; only a confirmed success re-syncs.
-      const result = await saveGallery(fetch, gallery);
-      if (result.status === "saved") applyServer(result.gallery);
-      showToast(gallerySaveMessage(result));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const autoSave = useAutoSave(saveNow, 800);
+  const { schedule } = autoSave;
+  const canSave = loadState.status === "ok";
+
+  // Every change to the arrangement is saved on its own shortly after.
+  useEffect(() => {
+    if (canSave && dirty) schedule();
+  }, [gallery, baseline, canSave, dirty, schedule]);
 
   const { videos, images } = splitMedia(mediaState.files);
   const unusedArchive = unusedArchiveMedia(gallery, mediaState.files);
@@ -557,8 +556,8 @@ export default function AdminArchiveGallery() {
         <div>
           <h2 className="text-xl font-display tracking-wider text-[#fdf3d8]">Galeri Arsip Ibu</h2>
           <p className="text-sm text-[#fdf3d8]/70 mt-1">
-            Video pembuka, video kenangan, dan foto. Berkas yang diunggah langsung tersimpan di
-            server; susunan galeri tersimpan setelah menekan “Simpan ke Server”.
+            Video pembuka, video kenangan, dan foto. Unggahan dan setiap perubahan susunan
+            tersimpan otomatis ke server.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -579,14 +578,6 @@ export default function AdminArchiveGallery() {
           >
             Muat ulang dari server
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] text-[#050814] px-5 py-2.5 text-sm font-medium hover:opacity-95 disabled:opacity-45"
-          >
-            {saving ? "Menyimpan…" : "Simpan ke Server"}
-          </button>
         </div>
       </div>
 
@@ -602,7 +593,6 @@ export default function AdminArchiveGallery() {
           <button
             type="button"
             onClick={handleAddAllUnused}
-            disabled={saving}
             className="shrink-0 rounded-lg border border-sky-200/50 px-4 py-2 text-xs font-medium text-sky-50 hover:bg-sky-300/10 disabled:opacity-50"
           >
             Masukkan semua ke galeri
@@ -610,10 +600,22 @@ export default function AdminArchiveGallery() {
         </div>
       )}
 
-      {dirty && (
-        <p role="status" className="rounded-lg border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-xs text-amber-100">
-          Ada perubahan belum tersimpan. Perubahan ini hanya ada di layar ini sampai Anda menekan
-          “Simpan ke Server”.
+      {canSave && (
+        <p
+          role="status"
+          data-testid="gallery-autosave"
+          className={`rounded-lg border px-4 py-3 text-xs ${
+            autoSave.status === "error"
+              ? "border-red-400/40 bg-red-500/10 text-red-100"
+              : "border-white/10 bg-white/5 text-[#fdf3d8]/75"
+          }`}
+        >
+          {autoSaveLabel(autoSave.status, dirty)}
+          {autoSave.status === "error" && (
+            <button type="button" onClick={autoSave.schedule} className="ml-3 underline">
+              Coba lagi
+            </button>
+          )}
         </p>
       )}
 

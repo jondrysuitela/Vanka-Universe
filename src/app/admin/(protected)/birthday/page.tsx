@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/admin/ui/ToastProvider";
+import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import BirthdayExperiencePlayer from "@/components/birthday/BirthdayExperiencePlayer";
 import {
@@ -34,10 +35,11 @@ import {
 /**
  * Tulis Surat — manage one letter per birthday edition (age 1–17).
  *
- * Local drafts stay BROWSER-ONLY (localStorage), isolated per edition age, and
- * are ALWAYS preserved. When a database is configured and the session is
- * authorized, the page can ALSO save a draft to the server via
- * `POST /api/birthday/letters` (creating the edition first when needed). Server
+ * Local drafts stay in this browser (localStorage), isolated per edition age,
+ * and are ALWAYS preserved. Every edit is saved AUTOMATICALLY shortly after:
+ * to the local draft and, when a database is configured and the session is
+ * authorized, to the server via `POST /api/birthday/letters` (creating the
+ * edition first when needed). There is no manual save button. Server
  * saving never deletes or overwrites the local draft, never silently falls back
  * to localStorage after a failed write, and never claims a success it did not
  * get. Editing a letter for one age never touches another. Ayah's text
@@ -109,6 +111,9 @@ export default function AdminBirthdayPage() {
   }
 
   function selectAge(age: number) {
+    // Save the letter being left before its content is replaced.
+    autoSave.flush();
+    setEdited(false);
     applyDraft(loadLetterForAge(age) ?? blankDraftForAge(age));
     setSelectedAge(age);
     setAddOpen(false);
@@ -190,15 +195,47 @@ export default function AdminBirthdayPage() {
     });
   }
 
-  function saveLetter() {
-    if (selectedAge == null) return;
-    saveLetterForAge(selectedAge, currentDraft());
+  // What the auto-save must store: read when the save runs, not when scheduled.
+  const latest = useRef<{ age: number | null; draft: LetterDraft; frozen: boolean } | null>(null);
+  useEffect(() => {
+    latest.current = { age: selectedAge, draft: currentDraft(), frozen };
+  });
+  const [edited, setEdited] = useState(false);
+
+  /**
+   * Auto-save: the local draft first (always), then the server. Frozen
+   * editions are never sent. A failure is shown; the local draft stays.
+   */
+  async function saveNow(): Promise<boolean> {
+    const current = latest.current;
+    if (!current || current.age == null || current.frozen) return true;
+    const { age, draft } = current;
+    saveLetterForAge(age, draft);
     setSavedAges(listSavedLetterAges());
-    showToast({
-      title: "Draf lokal disimpan",
-      message: `Surat usia ${selectedAge} tersimpan di browser ini (localStorage). Belum tersimpan di server.`,
-      type: "success",
-    });
+    const outcome = await saveLetterEnsuringEdition(fetch, age, draft);
+    if (outcome.status === "saved") {
+      setServerStatus("ok");
+      setServerLetters((prev) => {
+        const next = new Map(prev);
+        next.set(age, outcome.letter);
+        return next;
+      });
+      setEdited(false);
+      return true;
+    }
+    showToast(saveOutcomeMessage(outcome, age));
+    if (outcome.status === "unauthorized") setServerStatus("unauthorized");
+    else if (outcome.status === "unavailable") setServerStatus("unavailable");
+    return false;
+  }
+
+  const autoSave = useAutoSave(saveNow, 1500);
+
+  /** Call after every edit: saved automatically once the typing pauses. */
+  function markEdited() {
+    if (frozen) return;
+    setEdited(true);
+    autoSave.schedule();
   }
 
   /**
@@ -244,11 +281,14 @@ export default function AdminBirthdayPage() {
     if (selectedAge == null) return;
     const server = serverLetters.get(selectedAge);
     if (!server) return;
-    applyDraft(toDraftFromServer(server));
+    const draft = toDraftFromServer(server);
+    applyDraft(draft);
+    // The server version is now also the local draft, so nothing diverges.
+    saveLetterForAge(selectedAge, draft);
+    setSavedAges(listSavedLetterAges());
     showToast({
       title: "Versi server dimuat ke editor",
-      message:
-        "Isi editor kini menampilkan versi server. Belum disimpan ke draf lokal; tekan “Simpan Draf Lokal” bila ingin menyimpannya di browser ini.",
+      message: "Isi editor dan draf di browser ini kini sama dengan versi server.",
       type: "info",
     });
   }
@@ -274,6 +314,7 @@ export default function AdminBirthdayPage() {
 
   function splitLetter() {
     setLetterSections(splitIntoScenes(letterText));
+    markEdited();
     showToast({
       title: "Surat dibagi",
       message: "Surat dibagi menjadi scene berdasarkan paragraf. Tinjau dan ubah bila perlu.",
@@ -297,9 +338,11 @@ export default function AdminBirthdayPage() {
 
   function updateSection(id: string, patch: Partial<LetterSection>) {
     setLetterSections((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    markEdited();
   }
 
   function moveSection(id: string, dir: -1 | 1) {
+    markEdited();
     setLetterSections((prev) => {
       const i = prev.findIndex((s) => s.id === id);
       const j = i + dir;
@@ -458,7 +501,10 @@ export default function AdminBirthdayPage() {
                   <input
                     id="letter-title"
                     value={letterTitle}
-                    onChange={(e) => setLetterTitle(e.target.value)}
+                    onChange={(e) => {
+                      setLetterTitle(e.target.value);
+                      markEdited();
+                    }}
                     className="mt-2 w-full rounded-lg bg-transparent border border-white/15 px-4 py-2.5 text-sm text-[#f8fafc] focus:outline-none focus:ring-1 focus:ring-[#f6d77a]/40"
                     placeholder="Judul surat"
                   />
@@ -470,7 +516,10 @@ export default function AdminBirthdayPage() {
                   <input
                     id="letter-date"
                     value={letterDate}
-                    onChange={(e) => setLetterDate(e.target.value)}
+                    onChange={(e) => {
+                      setLetterDate(e.target.value);
+                      markEdited();
+                    }}
                     className="mt-2 w-full rounded-lg bg-transparent border border-white/15 px-4 py-2.5 text-sm text-[#f8fafc] focus:outline-none focus:ring-1 focus:ring-[#f6d77a]/40"
                     placeholder="27 Oktober 2026"
                   />
@@ -484,7 +533,10 @@ export default function AdminBirthdayPage() {
                 <textarea
                   id="letter-full"
                   value={letterText}
-                  onChange={(e) => setLetterText(e.target.value)}
+                  onChange={(e) => {
+                    setLetterText(e.target.value);
+                    markEdited();
+                  }}
                   rows={14}
                   className="mt-2 w-full rounded-lg bg-transparent border border-white/15 px-4 py-2.5 text-sm leading-relaxed text-[#f8fafc] focus:outline-none focus:ring-1 focus:ring-[#f6d77a]/40"
                   placeholder="Tulis seluruh isi surat untuk edisi ini..."
@@ -504,15 +556,6 @@ export default function AdminBirthdayPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={saveLetter}
-                  disabled={frozen}
-                  title={frozen ? "Edisi ini sudah tayang — surat dibekukan." : undefined}
-                  className="rounded-lg border border-white/15 px-6 py-2.5 text-sm text-[#fdf3d8]/90 hover:bg-white/5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  Simpan Draf Lokal
-                </button>
-                <button
-                  type="button"
                   onClick={previewLetter}
                   className="rounded-lg border border-[#f6d77a]/40 px-6 py-2.5 text-sm text-[#f6d77a] hover:bg-[#f6d77a]/10 transition-colors"
                 >
@@ -524,15 +567,6 @@ export default function AdminBirthdayPage() {
                   className="rounded-lg border border-[#f6d77a]/40 px-6 py-2.5 text-sm text-[#f6d77a] hover:bg-[#f6d77a]/10 transition-colors"
                 >
                   Preview Experience
-                </button>
-                <button
-                  type="button"
-                  onClick={saveToServer}
-                  disabled={savingToServer || frozen}
-                  title={frozen ? "Edisi ini sudah tayang — surat dibekukan." : undefined}
-                  className="rounded-lg bg-emerald-400/20 border border-emerald-300/40 px-6 py-2.5 text-sm text-emerald-100 hover:bg-emerald-400/30 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  {savingToServer ? "Menyimpan ke server…" : "Simpan ke Server"}
                 </button>
               </div>
 
@@ -572,12 +606,20 @@ export default function AdminBirthdayPage() {
                 </div>
               )}
 
-              <p className="rounded-lg border border-[#f6d77a]/30 bg-[#f6d77a]/10 px-4 py-3 text-xs text-[#fdf3d8]/80">
-                Draf per edisi selalu tersimpan di browser ini (localStorage) dan tidak saling menimpa.
-                Menekan “Simpan ke Server” juga mengirim draf ke server bila database tersedia; draf
-                lokal di browser TIDAK dihapus atau ditimpa. Bila server/database belum tersedia, surat
-                tetap draf lokal dan belum tersimpan di server.
-              </p>
+              {!frozen && (
+                <p
+                  role="status"
+                  data-testid="letter-autosave"
+                  className={`rounded-lg border px-4 py-3 text-xs ${
+                    autoSave.status === "error"
+                      ? "border-red-400/40 bg-red-500/10 text-red-100"
+                      : "border-[#f6d77a]/30 bg-[#f6d77a]/10 text-[#fdf3d8]/80"
+                  }`}
+                >
+                  {autoSaveLabel(autoSave.status, edited)} Draf per edisi juga selalu tersimpan di
+                  browser ini dan tidak saling menimpa.
+                </p>
+              )}
 
               <div className="space-y-4">
                 <div className="flex items-center justify-between">

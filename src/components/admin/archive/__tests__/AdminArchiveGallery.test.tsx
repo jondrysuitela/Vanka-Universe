@@ -28,7 +28,7 @@ const MEDIA = [
 const SAVED_INTRO_ONLY = { introMediaId: INTRO, photos: [], videos: [] };
 
 describe("AdminArchiveGallery", () => {
-  it("adds every unused archive upload and saves it to the server in one click", async () => {
+  it("adds every unused archive upload and saves it automatically, without a save button", async () => {
     let putBody: { introMediaId: string | null; photos: { mediaId: string }[]; videos: { mediaId: string }[] } | null =
       null;
     const { calls } = installFetchMock((url, init) => {
@@ -54,16 +54,18 @@ describe("AdminArchiveGallery", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Masukkan semua ke galeri" }));
 
-    await waitFor(() => expect(putBody).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "Simpan ke Server" })).toBeNull();
+    await waitFor(() => expect(putBody).not.toBeNull(), { timeout: 3000 });
     // Only archive uploads; the intro stays the intro; birthday media are never pulled in.
     expect(putBody!.introMediaId).toBe(INTRO);
     expect(putBody!.videos.map((item) => item.mediaId)).toEqual([VIDEO]);
     expect(putBody!.photos.map((item) => item.mediaId)).toEqual([PHOTO]);
     expect(calls.filter((call) => call.init?.method === "PUT")).toHaveLength(1);
 
-    // Saved: nothing is left as an unsaved change and the banner is gone.
+    // Saved: the banner is gone and the status says everything is saved.
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Masukkan semua ke galeri" })).toBeNull(),
+      expect(screen.getByTestId("gallery-autosave").textContent).toContain("Semua perubahan tersimpan otomatis"),
     );
+    expect(screen.queryByRole("button", { name: "Masukkan semua ke galeri" })).toBeNull();
   });
 });

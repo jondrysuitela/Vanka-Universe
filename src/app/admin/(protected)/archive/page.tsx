@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/admin/ui/ToastProvider";
+import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import {
   EMPTY_ARCHIVE_DRAFT,
   loadArchiveDraft,
@@ -24,19 +25,19 @@ import AdminArchiveGallery from "@/components/admin/archive/AdminArchiveGallery"
 /**
  * Arsip Privat — "Tentang Ibumu".
  *
- * Edits the private archive narrative and syncs it only after explicit server
- * save. Media files upload separately; gallery membership and ordering are
- * saved by the gallery editor below.
+ * Edits the private archive narrative. Every edit is kept in this browser at
+ * once and saved to the server automatically shortly after (no manual save
+ * button). Media files upload separately; the gallery editor below saves its
+ * own arrangement the same way.
  */
 
 export default function AdminArchivePage() {
   const { showToast } = useToast();
   const [draft, setDraft] = useState<PrivateArchiveDraft>(EMPTY_ARCHIVE_DRAFT);
 
-  // Server view (read-only) + explicit-save state. Local draft is untouched.
+  // Server view. The local draft is never deleted or overwritten by a save.
   const [serverStatus, setServerStatus] = useState<ArchiveServerStatus>("checking");
   const [serverArchive, setServerArchive] = useState<ServerArchive | null>(null);
-  const [savingToServer, setSavingToServer] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setDraft(loadArchiveDraft()));
@@ -68,48 +69,50 @@ export default function AdminArchivePage() {
       saveArchiveDraft(next);
       return next;
     });
+    setEdited(true);
+    autoSave.schedule();
   }
 
-  function saveLocal() {
-    saveArchiveDraft(draft);
-    showToast({
-      title: "Draf lokal disimpan",
-      message: "Tersimpan di browser ini (localStorage). Belum tersimpan di server; tidak berlaku di perangkat lain.",
-      type: "success",
-    });
-  }
+  // Latest draft for the auto-save (state in the closure may be stale).
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  const [edited, setEdited] = useState(false);
 
-  /**
-   * Explicit server save. Never writes/deletes the local draft and never claims
-   * success unless the server confirmed it.
-   */
-  async function saveToServer() {
-    if (savingToServer) return;
-    setSavingToServer(true);
-    try {
-      const result = await saveArchive(fetch, draft);
-      showToast(saveArchiveMessage(result));
-      if (result.status === "saved") {
-        setServerStatus("ok");
-        setServerArchive(result.archive);
-      } else if (result.status === "unauthorized") {
-        setServerStatus("unauthorized");
-      } else if (result.status === "unavailable") {
-        setServerStatus("unavailable");
-      }
-    } finally {
-      setSavingToServer(false);
+  /** Server save of the current draft. Never touches the local draft. */
+  async function saveNow(): Promise<boolean> {
+    const result = await saveArchive(fetch, draftRef.current);
+    if (result.status === "saved") {
+      setServerStatus("ok");
+      setServerArchive(result.archive);
+      setEdited(false);
+      return true;
     }
+    showToast(saveArchiveMessage(result));
+    if (result.status === "unauthorized") setServerStatus("unauthorized");
+    else if (result.status === "unavailable") setServerStatus("unavailable");
+    return false;
+  }
+
+  const autoSave = useAutoSave(saveNow, 1200);
+
+  /** Conflict choice: send the local draft to the server now. */
+  function saveToServer() {
+    autoSave.schedule();
+    autoSave.flush();
   }
 
   /** Explicitly load the server version into the editor — never automatic. */
   function loadServerIntoTeditor() {
     if (!serverArchive) return;
-    setDraft(toDraftFromServer(serverArchive));
+    const next = toDraftFromServer(serverArchive);
+    setDraft(next);
+    // The server version is now also the local draft, so nothing diverges.
+    saveArchiveDraft(next);
     showToast({
       title: "Versi server dimuat ke editor",
-      message:
-        "Isi editor kini menampilkan versi server. Belum disimpan ke draf lokal; tekan “Simpan Draf Lokal” bila ingin menyimpannya di browser ini.",
+      message: "Isi editor dan draf di browser ini kini sama dengan versi server.",
       type: "info",
     });
   }
@@ -171,21 +174,6 @@ export default function AdminArchivePage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={saveLocal}
-              className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] text-[#050814] px-6 py-2.5 text-sm font-medium hover:opacity-95 transition-opacity"
-            >
-              Simpan Draf Lokal
-            </button>
-            <button
-              type="button"
-              onClick={saveToServer}
-              disabled={savingToServer}
-              className="rounded-lg bg-emerald-400/20 border border-emerald-300/40 px-6 py-2.5 text-sm text-emerald-100 hover:bg-emerald-400/30 transition-colors disabled:opacity-45"
-            >
-              {savingToServer ? "Menyimpan ke server…" : "Simpan ke Server"}
-            </button>
             <Link
               href="/admin/archive/preview"
               className="rounded-lg border border-[#f6d77a]/40 px-6 py-2.5 text-sm text-center text-[#f6d77a] hover:bg-[#f6d77a]/10 transition-colors"
@@ -212,7 +200,7 @@ export default function AdminArchivePage() {
                 <button
                   type="button"
                   onClick={saveToServer}
-                  disabled={savingToServer}
+                  disabled={autoSave.status === "saving"}
                   className="rounded-lg border border-emerald-300/40 px-4 py-2 text-xs text-emerald-100 hover:bg-emerald-400/10 transition-colors disabled:opacity-45"
                 >
                   Kirim Draf Lokal ke Server
@@ -221,10 +209,16 @@ export default function AdminArchivePage() {
             </div>
           )}
 
-          <p className="rounded-lg border border-[#f6d77a]/30 bg-[#f6d77a]/10 px-4 py-3 text-xs text-[#fdf3d8]/80">
-            Draf selalu tersimpan di browser ini (localStorage). Menekan “Simpan ke Server” juga mengirim
-            arsip ke server bila database tersedia; draf lokal di browser TIDAK dihapus atau ditimpa. Bila
-            server/database belum tersedia, arsip tetap draf lokal dan belum tersimpan di server.
+          <p
+            role="status"
+            data-testid="archive-autosave"
+            className={`rounded-lg border px-4 py-3 text-xs ${
+              autoSave.status === "error"
+                ? "border-red-400/40 bg-red-500/10 text-red-100"
+                : "border-[#f6d77a]/30 bg-[#f6d77a]/10 text-[#fdf3d8]/80"
+            }`}
+          >
+            {autoSaveLabel(autoSave.status, edited)} Draf juga selalu tersimpan di browser ini.
           </p>
 
         </section>
