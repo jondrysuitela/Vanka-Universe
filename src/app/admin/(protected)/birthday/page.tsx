@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/admin/ui/ToastProvider";
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
-import BirthdayCountdown from "@/components/birthday/BirthdayCountdown";
 import BirthdayExperiencePlayer from "@/components/birthday/BirthdayExperiencePlayer";
 import {
   DEFAULT_LETTER_DRAFT,
@@ -20,7 +19,6 @@ import {
 } from "@/components/birthday/LetterScene";
 import { BIRTHDAY_THEMES, getThemeByAge } from "@/lib/birthday/theme-registry";
 import { isCycleRevealed } from "@/lib/birthday/cycle";
-import { BIRTHDAY_COUNTDOWN_SECONDS } from "@/lib/birthday/countdown";
 import {
   loadLetters,
   reconcileLetter,
@@ -83,34 +81,18 @@ export default function AdminBirthdayPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [addAge, setAddAge] = useState(1);
   const [openDelete, setOpenDelete] = useState(false);
-  const [birthdayPreview, setBirthdayPreview] = useState<{
-    age: number;
-    revealAt: number;
-    now: number;
-    phase: "countdown" | "celebration" | "experience";
-  } | null>(null);
-  const countdownPreviewOpen = birthdayPreview !== null && birthdayPreview.phase !== "experience";
+  /**
+   * Edition age being previewed, or null. The preview starts at the edition's
+   * own opening (gift box, seed, storybook…); the countdown is left out — it
+   * only belongs to the last seconds before the real birthday.
+   */
+  const [previewAge, setPreviewAge] = useState<number | null>(null);
 
   // Server view (read-only) + explicit-save state. Local drafts are untouched.
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking");
   const [serverLetters, setServerLetters] = useState<Map<number, ServerLetter>>(new Map());
   const [savingToServer, setSavingToServer] = useState(false);
 
-  useEffect(() => {
-    if (!countdownPreviewOpen) return;
-    const timer = window.setInterval(() => {
-      setBirthdayPreview((preview) =>
-        preview === null || preview.phase === "experience"
-          ? preview
-          : {
-              ...preview,
-              now: Date.now(),
-              phase: Date.now() >= preview.revealAt ? "celebration" : preview.phase,
-            },
-      );
-    }, 200);
-    return () => window.clearInterval(timer);
-  }, [countdownPreviewOpen]);
 
   // Published-by-date: an edition whose birthday has passed is FROZEN — the
   // server refuses further writes — so the editor must not offer a save that can
@@ -310,13 +292,7 @@ export default function AdminBirthdayPage() {
     if (selectedAge == null) return;
     saveLetterForAge(selectedAge, currentDraft());
     setSavedAges(listSavedLetterAges());
-    const now = Date.now();
-    setBirthdayPreview({
-      age: selectedAge,
-      now,
-      revealAt: now + BIRTHDAY_COUNTDOWN_SECONDS * 1000,
-      phase: "countdown",
-    });
+    setPreviewAge(selectedAge);
   }
 
   function updateSection(id: string, patch: Partial<LetterSection>) {
@@ -547,7 +523,7 @@ export default function AdminBirthdayPage() {
                   onClick={previewExperience}
                   className="rounded-lg border border-[#f6d77a]/40 px-6 py-2.5 text-sm text-[#f6d77a] hover:bg-[#f6d77a]/10 transition-colors"
                 >
-                  Preview Countdown + Experience
+                  Preview Experience
                 </button>
                 <button
                   type="button"
@@ -716,34 +692,15 @@ export default function AdminBirthdayPage() {
         onConfirm={confirmDelete}
         onCancel={() => setOpenDelete(false)}
       />
-      {birthdayPreview && (
-        <>
-          <div className={birthdayPreview.phase === "experience" ? "" : "hidden"}>
-            <BirthdayExperiencePlayer
-              draftPreview
-              draftAge={birthdayPreview.age}
-              editionAge={null}
-              editionYear={null}
-              overlay
-              autoStartMusic={birthdayPreview.phase !== "countdown"}
-              autoOpenGift={birthdayPreview.phase === "experience"}
-              onClose={() => setBirthdayPreview(null)}
-            />
-          </div>
-          {birthdayPreview.phase !== "experience" && (
-            <BirthdayCountdown
-              revealAt={birthdayPreview.revealAt}
-              now={birthdayPreview.now}
-              age={birthdayPreview.age}
-              onClose={() => setBirthdayPreview(null)}
-              onOpenGift={() =>
-                setBirthdayPreview((preview) =>
-                  preview ? { ...preview, phase: "experience" } : null,
-                )
-              }
-            />
-          )}
-        </>
+      {previewAge !== null && (
+        <BirthdayExperiencePlayer
+          draftPreview
+          draftAge={previewAge}
+          editionAge={null}
+          editionYear={null}
+          overlay
+          onClose={() => setPreviewAge(null)}
+        />
       )}
     </div>
   );

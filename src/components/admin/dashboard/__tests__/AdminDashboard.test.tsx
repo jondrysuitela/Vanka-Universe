@@ -2,7 +2,7 @@
 import "../../../../app/__tests__/jsdom-stubs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("framer-motion", async () => {
   const { createElement } = await import("react");
@@ -59,7 +59,6 @@ vi.mock("@/components/birthday/BirthdayExperiencePlayer", () => ({
 }));
 
 import AdminDashboard from "@/components/admin/dashboard/AdminDashboard";
-import { BIRTHDAY_CELEBRATION_MS, BIRTHDAY_COUNTDOWN_SECONDS } from "@/lib/birthday/countdown";
 
 afterEach(() => {
   cleanup();
@@ -67,43 +66,16 @@ afterEach(() => {
 });
 
 describe("AdminDashboard birthday preview", () => {
-  it("runs countdown, celebration, and experience as one preview flow", () => {
-    vi.useFakeTimers();
+  it("opens the experience preview directly, without the countdown", () => {
     render(<AdminDashboard />);
 
-    expect(screen.queryByRole("button", { name: "Preview Pengalaman" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Preview Countdown + Experience" }));
-
-    expect(screen.getByRole("dialog", { name: "Menuju ulang tahun Vanka" })).toBeTruthy();
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-auto-start-music")).toBe(
-      "false",
-    );
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-auto-open-gift")).toBe(
-      "false",
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(BIRTHDAY_COUNTDOWN_SECONDS * 1000);
-    });
-    expect(screen.getByRole("heading", { name: "Jam dua belas tepat!" })).toBeTruthy();
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-auto-start-music")).toBe(
-      "true",
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(BIRTHDAY_CELEBRATION_MS);
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Buka Kado Vanka" }));
+    expect(screen.queryByRole("button", { name: "Preview Countdown + Experience" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Preview Experience" })[0]);
 
     expect(screen.queryByRole("dialog", { name: "Menuju ulang tahun Vanka" })).toBeNull();
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-auto-start-music")).toBe(
-      "true",
-    );
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-auto-open-gift")).toBe(
-      "true",
-    );
-    expect(screen.getByTestId("birthday-experience-player").getAttribute("data-overlay")).toBe(
-      "true",
-    );
+    const player = screen.getByTestId("birthday-experience-player");
+    expect(player.getAttribute("data-overlay")).toBe("true");
+    expect(player.getAttribute("data-auto-start-music")).not.toBe("true");
+    expect(player.getAttribute("data-auto-open-gift")).not.toBe("true");
   });
 });

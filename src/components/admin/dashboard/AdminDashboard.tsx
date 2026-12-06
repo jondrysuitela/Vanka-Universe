@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import BirthdayCountdown from "@/components/birthday/BirthdayCountdown";
 import BirthdayExperiencePlayer from "@/components/birthday/BirthdayExperiencePlayer";
 import { cycleForDate, latestRevealedCycle, type BirthdayCycle } from "@/lib/birthday/cycle";
-import { BIRTHDAY_COUNTDOWN_SECONDS } from "@/lib/birthday/countdown";
 import { formatBirthdayDate, getThemeByAge } from "@/lib/birthday/theme-registry";
 
 /**
@@ -60,29 +58,13 @@ function editionBadges(now: Date): EditionBadge[] {
 
 export default function AdminDashboard() {
   const badges = editionBadges(new Date());
-  const [birthdayPreview, setBirthdayPreview] = useState<{
-    age: number;
-    revealAt: number;
-    now: number;
-    phase: "countdown" | "celebration" | "experience";
-  } | null>(null);
-  const countdownPreviewOpen = birthdayPreview !== null && birthdayPreview.phase !== "experience";
+  /**
+   * Edition age being previewed, or null. The preview starts at the edition's
+   * own opening (gift box, seed, storybook…); the countdown is left out — it
+   * only belongs to the last seconds before the real birthday.
+   */
+  const [previewAge, setPreviewAge] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!countdownPreviewOpen) return;
-    const timer = window.setInterval(() => {
-      setBirthdayPreview((preview) =>
-        preview === null || preview.phase === "experience"
-          ? preview
-          : {
-              ...preview,
-              now: Date.now(),
-              phase: Date.now() >= preview.revealAt ? "celebration" : preview.phase,
-            },
-      );
-    }, 200);
-    return () => window.clearInterval(timer);
-  }, [countdownPreviewOpen]);
 
   return (
     <div className="space-y-10">
@@ -121,18 +103,10 @@ export default function AdminDashboard() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const now = Date.now();
-                      setBirthdayPreview({
-                        age: badge.cycle.age,
-                        now,
-                        revealAt: now + BIRTHDAY_COUNTDOWN_SECONDS * 1000,
-                        phase: "countdown",
-                      });
-                    }}
+                    onClick={() => setPreviewAge(badge.cycle.age)}
                     className="inline-flex items-center rounded-lg border border-[#f6d77a]/40 px-4 py-2 text-sm text-[#f6d77a] transition-colors hover:bg-[#f6d77a]/10"
                   >
-                    Preview Countdown + Experience
+                    Preview Experience
                   </button>
                 </div>
               </div>
@@ -150,34 +124,15 @@ export default function AdminDashboard() {
           <QuickLink href="/admin/memories" label="Arsip Kenangan" />
         </div>
       </section>
-      {birthdayPreview && (
-        <>
-          <div className={birthdayPreview.phase === "experience" ? "" : "hidden"}>
-            <BirthdayExperiencePlayer
-              draftPreview
-              draftAge={birthdayPreview.age}
-              editionAge={null}
-              editionYear={null}
-              overlay
-              autoStartMusic={birthdayPreview.phase !== "countdown"}
-              autoOpenGift={birthdayPreview.phase === "experience"}
-              onClose={() => setBirthdayPreview(null)}
-            />
-          </div>
-          {birthdayPreview.phase !== "experience" && (
-            <BirthdayCountdown
-              revealAt={birthdayPreview.revealAt}
-              now={birthdayPreview.now}
-              age={birthdayPreview.age}
-              onClose={() => setBirthdayPreview(null)}
-              onOpenGift={() =>
-                setBirthdayPreview((preview) =>
-                  preview ? { ...preview, phase: "experience" } : null,
-                )
-              }
-            />
-          )}
-        </>
+      {previewAge !== null && (
+        <BirthdayExperiencePlayer
+          draftPreview
+          draftAge={previewAge}
+          editionAge={null}
+          editionYear={null}
+          overlay
+          onClose={() => setPreviewAge(null)}
+        />
       )}
     </div>
   );

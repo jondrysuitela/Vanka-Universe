@@ -30,16 +30,19 @@ vi.mock("@/components/birthday/BirthdayExperiencePlayer", () => ({
     draftAge,
     autoStartMusic,
     autoOpenGift,
+    overlay,
   }: {
     draftAge: number;
     autoStartMusic: boolean;
     autoOpenGift: boolean;
+    overlay?: boolean;
   }) => (
     <div
       data-testid="birthday-experience-player"
       data-draft-age={draftAge}
       data-auto-start-music={String(autoStartMusic)}
       data-auto-open-gift={String(autoOpenGift)}
+      data-overlay={String(overlay)}
     />
   ),
 }));
@@ -53,7 +56,7 @@ afterEach(() => {
 });
 
 describe("Admin birthday editor preview", () => {
-  it("continues from countdown into the selected draft experience", () => {
+  it("opens the selected draft experience directly, without the countdown", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -66,25 +69,16 @@ describe("Admin birthday editor preview", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tambah Surat" }));
     fireEvent.click(screen.getByRole("button", { name: "Buat / Buka Surat" }));
-    fireEvent.click(screen.getByRole("button", { name: "Preview Countdown + Experience" }));
-
-    expect(screen.getByRole("dialog", { name: "Menuju ulang tahun Vanka" })).toBeTruthy();
-    expect(
-      screen.getByTestId("birthday-experience-player").getAttribute("data-auto-start-music"),
-    ).toBe("false");
-    expect(
-      screen.getByTestId("birthday-experience-player").getAttribute("data-draft-age"),
-    ).toBe("1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Buka Kado Vanka" }));
+    expect(screen.queryByRole("button", { name: "Preview Countdown + Experience" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Experience" }));
 
     expect(screen.queryByRole("dialog", { name: "Menuju ulang tahun Vanka" })).toBeNull();
-    expect(
-      screen.getByTestId("birthday-experience-player").getAttribute("data-auto-start-music"),
-    ).toBe("true");
-    expect(
-      screen.getByTestId("birthday-experience-player").getAttribute("data-auto-open-gift"),
-    ).toBe("true");
+    const player = screen.getByTestId("birthday-experience-player");
+    expect(player.getAttribute("data-draft-age")).toBe("1");
+    expect(player.getAttribute("data-overlay")).toBe("true");
+    // The edition's own opening plays first; music starts on its click.
+    expect(player.getAttribute("data-auto-start-music")).not.toBe("true");
+    expect(player.getAttribute("data-auto-open-gift")).not.toBe("true");
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });
