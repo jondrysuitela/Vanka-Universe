@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import IPhonePinOverlay from "@/components/archive/IPhonePinOverlay";
 import ArchiveShell from "@/components/archive/ArchiveShell";
@@ -36,8 +37,29 @@ type Phase = "checking" | "locked" | "unlocked";
 export default function ArsipIbuPage() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [notice, setNotice] = useState<string | undefined>(undefined);
+  /** True once the visitor left this page; leaving always locks the archive. */
+  const left = useRef(false);
+
+  /**
+   * With Cache Components, Next.js keeps a page it navigates away from in a
+   * hidden `<Activity>` and shows it again, state and all, on the way back.
+   * Without this, coming back showed the open archive for a moment before
+   * the PIN. Leaving locks the archive on the server, so the screen is locked
+   * here too, synchronously, before the page is hidden.
+   */
+  useLayoutEffect(() => {
+    return () => {
+      left.current = true;
+      setNotice(undefined);
+      setPhase("locked");
+    };
+  }, []);
 
   useEffect(() => {
+    // Back on a page that was hidden: it was locked when it was left, so the
+    // PIN is shown without asking the server (which may not have handled the
+    // lock request yet and could still answer "unlocked").
+    if (left.current) return;
     let active = true;
     void (async () => {
       try {
@@ -60,6 +82,7 @@ export default function ArsipIbuPage() {
   }, []);
 
   const openArchive = useCallback(() => {
+    left.current = false;
     setNotice(undefined);
     setPhase("unlocked");
   }, []);
@@ -130,6 +153,9 @@ export default function ArsipIbuPage() {
      */
     const handlePageHide = () => {
       lockArchive();
+      // Put the PIN on screen before the browser keeps a snapshot of the page
+      // (back/forward cache), so a restored page never shows the archive.
+      flushSync(() => setPhase("locked"));
     };
 
     /**

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Activity } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
 import ArsipIbuPage from "@/app/arsip-ibu/page";
@@ -104,6 +105,9 @@ describe("/arsip-ibu page", () => {
       window.dispatchEvent(hide);
     });
     expect(calls.some((call) => /\/api\/archive\/access\/(lock|logout)$/.test(call.url))).toBe(true);
+    // Already locked on screen before the browser keeps its snapshot.
+    expect(screen.getByRole("group", { name: "PIN" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "Tentang Ibumu" })).toBeNull();
 
     const show = new Event("pageshow") as PageTransitionEvent;
     Object.defineProperty(show, "persisted", { value: true });
@@ -111,5 +115,41 @@ describe("/arsip-ibu page", () => {
       window.dispatchEvent(show);
     });
     expect(screen.getByRole("group", { name: "PIN" })).toBeTruthy();
+  });
+
+  it("shows the PIN, never the open archive, when coming back to a page Next.js kept hidden", async () => {
+    // Cache Components keep a left page in a hidden <Activity> with its state.
+    installFetchMock((url) => {
+      if (url === "/api/archive/access") return { status: 200, body: { data: { unlocked: true } } };
+      if (url === "/api/archive/experience") return { status: 200, body: { data: FULL } };
+      return { status: 404 };
+    });
+    const view = render(
+      <Activity mode="visible">
+        <ArsipIbuPage />
+      </Activity>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Tentang Ibumu" });
+
+    // Leave: the lock request has been sent but, in the worst case, the
+    // server has not handled it yet and would still say "unlocked".
+    view.rerender(
+      <Activity mode="hidden">
+        <ArsipIbuPage />
+      </Activity>,
+    );
+    view.rerender(
+      <Activity mode="visible">
+        <ArsipIbuPage />
+      </Activity>,
+    );
+
+    expect(screen.getByRole("group", { name: "PIN" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "Tentang Ibumu" })).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("group", { name: "PIN" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "Tentang Ibumu" })).toBeNull();
   });
 });
