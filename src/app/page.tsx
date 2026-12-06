@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import CosmicBackdrop from "@/components/CosmicBackdrop";
 import BirthdayOverlay from "@/components/birthday/BirthdayOverlay";
 import BirthdayCountdown from "@/components/birthday/BirthdayCountdown";
+import { latestRevealedCycle } from "@/lib/birthday/cycle";
+import { experienceThemeStyle, ordinalEn } from "@/lib/birthday/experience-theme";
 import {
   BIRTHDAY_COUNTDOWN_SECONDS,
   countdownRefreshDelay,
@@ -113,6 +115,12 @@ export default function Home() {
    */
   const [phase, setPhase] = useState<PublicExperiencePhase | null>(null);
   /**
+   * The newest birthday already revealed, for the hero badge ("Second Orbit ·
+   * Live" and that edition's colours). Read from the browser clock in an
+   * effect, like `phase`; the first birthday is shown until then.
+   */
+  const [liveAge, setLiveAge] = useState(1);
+  /**
    * The cycle being celebrated TODAY (only on the birthday itself), and whether
    * its overlay is currently open. Keeping them apart is what lets a visitor
    * close the overlay and re-open it from the chapter card later that day.
@@ -151,6 +159,7 @@ export default function Home() {
       setCountdownTarget(target);
       setCountdownNow(nowMs);
       setPhase(publicExperiencePhase(now));
+      setLiveAge(latestRevealedCycle(now)?.age ?? 1);
       setTodayCycle(celebrating);
       if (initial) {
         // Keep the existing direct-open behaviour for visitors arriving on
@@ -243,8 +252,12 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: "easeOut", delay: 0.1 }}
         >
-          <span className="rounded-full border border-[#e9c67c]/45 bg-[#0b1226]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[#f6e3b2] backdrop-blur-md">
-            First Orbit · Live
+          <span
+            data-testid="hero-orbit-badge"
+            style={experienceThemeStyle(liveAge)}
+            className="rounded-full border border-[color:var(--vu-accent)]/45 bg-[color:var(--vu-primary)]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[color:var(--vu-accent-soft)] backdrop-blur-md"
+          >
+            {ordinalEn(liveAge)} Orbit · Live
           </span>
 
           <h1 className="gold-glow bg-gradient-to-b from-[#fdf3d8] via-[#eecb8b] to-[#c99b53] bg-clip-text font-display text-5xl leading-[1.05] text-transparent sm:text-7xl lg:text-8xl">

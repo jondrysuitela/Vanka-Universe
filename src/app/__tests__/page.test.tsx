@@ -343,3 +343,18 @@ describe("landing page — shared behaviour", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
   });
 });
+
+describe("Hero orbit badge", () => {
+  it("names the first orbit before and on the first birthday", async () => {
+    await renderAt(REVEAL - 60_000);
+    expect(screen.getByTestId("hero-orbit-badge").textContent).toBe("First Orbit · Live");
+  });
+
+  it("follows the newest revealed birthday and its colours", async () => {
+    // 28 Oct 2027 00:00 WIT: the second birthday has been revealed.
+    await renderAt(new Date("2027-10-27T15:00:00.000Z").getTime());
+    const badge = screen.getByTestId("hero-orbit-badge");
+    expect(badge.textContent).toBe("Second Orbit · Live");
+    expect(badge.style.getPropertyValue("--vu-accent")).not.toBe("#e9c67c");
+  });
+});
