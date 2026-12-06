@@ -48,7 +48,7 @@ export default function GardenGallery({
   return (
     <div
       data-testid="garden-flower-board"
-      className="relative flex w-full max-w-3xl flex-col items-center gap-6 overflow-hidden rounded-[2.5rem] border border-[color:var(--vu-accent)]/25 bg-gradient-to-b from-[color:var(--vu-surface)]/70 to-[color:var(--vu-void)]/60 px-4 pb-6 pt-8 backdrop-blur-sm sm:px-8"
+      className="relative flex w-full max-w-3xl flex-col items-center gap-6 overflow-hidden rounded-[2.5rem] border border-[color:var(--vu-accent)]/25 bg-gradient-to-b from-[color:var(--vu-surface)]/85 to-[color:var(--vu-void)]/75 px-4 pb-6 pt-8 sm:px-8"
     >
       {/* Vine along the top edge of the board. */}
       <svg aria-hidden="true" viewBox="0 0 400 24" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-6 w-full">

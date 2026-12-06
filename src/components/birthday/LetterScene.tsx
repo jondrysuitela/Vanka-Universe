@@ -476,7 +476,7 @@ export default function LetterScene({
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             data-letter-variant={variant}
-            className={`relative w-full max-w-2xl bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
+            className={`relative w-full max-w-2xl bg-[color:var(--vu-surface)]/90 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] sm:p-10 ${
               garden
                 ? "overflow-hidden rounded-[3rem_0.9rem_3rem_0.9rem] border border-[color:var(--vu-accent)]/25"
                 : storybook

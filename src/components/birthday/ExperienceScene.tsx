@@ -29,6 +29,7 @@ import { mediaUrlFor } from "@/lib/birthday/experience-media";
 import { experienceCopy, type ExperienceCopy } from "@/lib/birthday/experience-theme";
 import { GALLERY_TRANSITION_S, kenBurnsMotion } from "@/lib/birthday/ken-burns";
 import { FIRST_THEME_AGE } from "@/lib/birthday/theme-registry";
+import { usePreloadImages } from "@/lib/media/preload";
 
 /** Copy of the edition being shown; age 1 when rendered outside a scene. */
 const ExperienceCopyContext = createContext<ExperienceCopy>(experienceCopy(FIRST_THEME_AGE));
@@ -852,6 +853,14 @@ export default function ExperienceScene({
   // Public: the revealed-media route. Admin preview before the reveal: the
   // admin media route (session + role), which is not date-gated.
   const getMediaUrl = mediaSrc ?? galleryMediaUrl;
+
+  // Download the gallery photos in the background while the intro and the
+  // letter play, so they are ready when the memory box opens.
+  const preloadUrls = useMemo(
+    () => galleryItems.filter((item) => item.kind === "image").map((item) => getMediaUrl(item.id)),
+    [galleryItems, getMediaUrl],
+  );
+  usePreloadImages(preloadUrls, 1500);
 
   const frame = thumbnail ?? {
     alt: "Bingkai foto pembuka Vanka",

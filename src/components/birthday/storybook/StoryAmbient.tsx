@@ -1,7 +1,7 @@
 "use client";
 
-import { useId } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useId, type CSSProperties } from "react";
+import { useReducedMotion } from "framer-motion";
 
 /**
  * Ambient layer of the storybook theme (age 3, "Once Upon a Little Star").
@@ -13,7 +13,13 @@ import { motion, useReducedMotion } from "framer-motion";
  * Everything is placed by index arithmetic (no randomness), so the server and
  * the client render the same layer. Under reduced motion the moon, the hanging
  * stars and the twinkles stay, without movement.
+ *
+ * PERFORMANCE: all movement runs on CSS keyframes (`vu-sway`, `vu-pulse`,
+ * `vu-glide` in globals.css), transform/opacity only. No filter or box-shadow
+ * sits on a moving element, so nothing is repainted per frame.
  */
+
+type ParticleStyle = CSSProperties & Record<`--${string}`, string | number>;
 
 /** Five-point star path centred on 0,0 with radius 1 (scaled by the caller). */
 export const STAR_PATH =
@@ -28,7 +34,7 @@ const HANGING = [
   { left: 93, thread: 24, size: 17, delay: 2 },
 ];
 
-const TWINKLES = Array.from({ length: 34 }, (_, index) => ({
+const TWINKLES = Array.from({ length: 20 }, (_, index) => ({
   left: (index * 31 + 7) % 100,
   top: 8 + ((index * 47 + 11) % 84),
   size: index % 7 === 0 ? 3 : index % 3 === 0 ? 2.5 : 1.5,
@@ -84,70 +90,69 @@ export default function StoryAmbient() {
 
       {/* Paper stars hanging on threads from the top of the page. */}
       {HANGING.map((star, index) => (
-        <motion.div
+        <div
           key={star.left}
           data-testid="story-hanging-star"
-          className="absolute top-0 flex origin-top flex-col items-center"
-          style={{ left: `${star.left}%` }}
-          animate={reduce ? undefined : { rotate: [-5, 5, -5] }}
-          transition={{ duration: 5 + (index % 3), delay: star.delay, repeat: Infinity, ease: "easeInOut" }}
+          className="vu-anim absolute top-0 flex origin-top flex-col items-center"
+          style={{
+            left: `${star.left}%`,
+            animation: reduce
+              ? undefined
+              : `vu-sway ${5 + (index % 3)}s ease-in-out ${star.delay}s infinite`,
+          }}
         >
           <span className="w-px bg-[color:var(--vu-accent)]/45" style={{ height: `${star.thread}vh` }} />
           <svg viewBox="-1.1 -1.1 2.2 2.2" width={star.size} height={star.size} className="-mt-0.5">
-            <path
-              d={STAR_PATH}
-              style={{
-                fill: index % 2 ? "var(--vu-accent-pale)" : "var(--vu-accent)",
-                filter: "drop-shadow(0 0 0.25px rgba(var(--vu-accent-rgb),0.9))",
-              }}
-            />
+            <path d={STAR_PATH} style={{ fill: index % 2 ? "var(--vu-accent-pale)" : "var(--vu-accent)" }} />
           </svg>
-        </motion.div>
+        </div>
       ))}
 
-      {TWINKLES.map((twinkle, index) => (
-        <motion.span
-          key={`twinkle-${index}`}
-          className="absolute rounded-full"
-          style={{
-            left: `${twinkle.left}%`,
-            top: `${twinkle.top}%`,
-            width: twinkle.size,
-            height: twinkle.size,
-            backgroundColor: "var(--vu-accent-cream)",
-            boxShadow: `0 0 ${twinkle.size * 3}px var(--vu-accent-cream)`,
-            opacity: 0.6,
-          }}
-          animate={reduce ? undefined : { opacity: [0.15, 0.9, 0.15], scale: [0.8, 1.25, 0.8] }}
-          transition={{ duration: twinkle.duration, delay: twinkle.delay, repeat: Infinity, ease: "easeInOut" }}
-        />
-      ))}
+      {TWINKLES.map((twinkle, index) => {
+        const glow = twinkle.size * 3;
+        const style: ParticleStyle = {
+          left: `${twinkle.left}%`,
+          top: `${twinkle.top}%`,
+          width: glow,
+          height: glow,
+          backgroundImage:
+            "radial-gradient(circle, var(--vu-accent-cream) 0%, var(--vu-accent-cream) 30%, transparent 70%)",
+          opacity: 0.6,
+          animation: reduce
+            ? undefined
+            : `vu-pulse ${twinkle.duration.toFixed(1)}s ease-in-out ${twinkle.delay.toFixed(2)}s infinite`,
+        };
+        return <span key={`twinkle-${index}`} className="vu-anim absolute rounded-full" style={style} />;
+      })}
 
       {!reduce &&
-        GLIDERS.map((glider, index) => (
-          <motion.div
-            key={`glider-${index}`}
-            data-testid="story-glider"
-            className="absolute -left-[10%]"
-            style={{ top: `${glider.top}%` }}
-            animate={{ x: ["0vw", "120vw"], y: [0, -40, 10], opacity: [0, 1, 1, 0] }}
-            transition={{
-              duration: glider.duration,
-              delay: glider.delay,
-              repeat: Infinity,
-              repeatDelay: 14,
-              ease: "easeInOut",
-              times: [0, 0.15, 0.85, 1],
-            }}
-          >
-            <div className="relative flex items-center">
-              <span className="h-px w-20 bg-gradient-to-r from-transparent to-[color:var(--vu-accent-cream)]/80" />
-              <svg viewBox="-1.1 -1.1 2.2 2.2" className="h-4 w-4" style={{ filter: "drop-shadow(0 0 6px rgba(var(--vu-accent-rgb),0.95))" }}>
-                <path d={STAR_PATH} style={{ fill: "var(--vu-accent-cream)" }} />
-              </svg>
+        GLIDERS.map((glider, index) => {
+          // The glide fills 40% of the cycle (see `vu-glide`); the rest is the pause.
+          const style: ParticleStyle = {
+            "--gy": "-40px",
+            top: `${glider.top}%`,
+            animation: `vu-glide ${(glider.duration / 0.4).toFixed(1)}s ease-in-out ${glider.delay}s infinite both`,
+          };
+          return (
+            <div key={`glider-${index}`} data-testid="story-glider" className="vu-anim absolute -left-[10%]" style={style}>
+              <div className="relative flex items-center">
+                <span className="h-px w-20 bg-gradient-to-r from-transparent to-[color:var(--vu-accent-cream)]/80" />
+                <span className="relative flex h-4 w-4 items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -inset-2 rounded-full"
+                    style={{
+                      backgroundImage: "radial-gradient(circle, rgba(var(--vu-accent-rgb),0.7) 0%, transparent 65%)",
+                    }}
+                  />
+                  <svg viewBox="-1.1 -1.1 2.2 2.2" className="relative h-4 w-4">
+                    <path d={STAR_PATH} style={{ fill: "var(--vu-accent-cream)" }} />
+                  </svg>
+                </span>
+              </div>
             </div>
-          </motion.div>
-        ))}
+          );
+        })}
     </div>
   );
 }

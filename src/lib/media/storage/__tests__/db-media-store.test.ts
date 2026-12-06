@@ -398,6 +398,23 @@ describe("createDbMediaStore — read and metadata", () => {
     expect(Buffer.from(read!.data).subarray(0, 4).equals(PNG.subarray(0, 4))).toBe(true);
   });
 
+  it("reads only the requested bytes through the object client's ranged get", async () => {
+    const { obj, store } = makeStore();
+    const record = await store.save(admin, pngFile());
+    const ranges: Array<[number, number]> = [];
+    obj.objects.getRange = async (key, start, end) => {
+      ranges.push([start, end]);
+      const bytes = obj.map.get(key);
+      return bytes ? Buffer.from(bytes.subarray(start, end + 1)) : null;
+    };
+
+    const part = await store.readRange!(record.id, 1, 3);
+    expect(ranges).toEqual([[1, 3]]);
+    expect(part?.record.id).toBe(record.id);
+    expect(Buffer.from(part!.data).equals(PNG.subarray(1, 4))).toBe(true);
+    expect(await store.readRange!("00000000-0000-4000-8000-000000000000", 0, 1)).toBeNull();
+  });
+
   it("returns null when the catalogued object is missing", async () => {
     const { obj, store } = makeStore();
     const record = await store.save(admin, pngFile());

@@ -37,6 +37,7 @@ vi.mock("framer-motion", async () => {
 
 import Home from "@/app/page";
 import { BIRTHDAY_CELEBRATION_MS } from "@/lib/birthday/countdown";
+import { GOLD_GLITTER_COUNT } from "@/components/birthday/BirthdayAmbientEffects";
 
 /**
  * The landing page follows the SAME date policy as the server:
@@ -193,7 +194,7 @@ describe("landing page — on the birthday itself", () => {
     });
     expect(screen.getByRole("heading", { name: "Jam dua belas tepat!" })).toBeTruthy();
     expect(screen.getByTestId("birthday-ambient-celebration")).toBeTruthy();
-    expect(screen.getAllByTestId("birthday-gold-glitter")).toHaveLength(42);
+    expect(screen.getAllByTestId("birthday-gold-glitter")).toHaveLength(GOLD_GLITTER_COUNT);
     expect(screen.queryByTestId("birthday-confetti")).toBeNull();
     await act(async () => {
       for (let flush = 0; flush < 10; flush += 1) await Promise.resolve();

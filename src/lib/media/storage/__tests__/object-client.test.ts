@@ -69,7 +69,10 @@ function createFake() {
       if (name === "GetObjectCommand") {
         if (mode === "get-error") throw new Error("boom");
         if (mode === "get-missing" || !objects.has(input.Key)) throw notFound();
-        const buf = objects.get(input.Key)!;
+        const whole = objects.get(input.Key)!;
+        // Honour `Range: bytes=a-b` like R2 does.
+        const range = /^bytes=(\d+)-(\d+)$/.exec((command as { input: { Range?: string } }).input.Range ?? "");
+        const buf = range ? whole.subarray(Number(range[1]), Number(range[2]) + 1) : whole;
         return { Body: { transformToByteArray: async () => new Uint8Array(buf) } };
       }
       if (name === "HeadObjectCommand") {
@@ -113,6 +116,16 @@ describe("createR2ObjectClient", () => {
 
     const read = await objects.get("test/abc.png");
     expect(read && Buffer.from(read).equals(bytes)).toBe(true);
+  });
+
+  it("reads only a byte range with a ranged GetObject", async () => {
+    const fake = createFake();
+    const objects = createR2ObjectClient({ client: fake.client, config: CONFIG });
+    await objects.put("test/clip.mp4", Buffer.from([0, 1, 2, 3, 4, 5]), "video/mp4");
+
+    const part = await objects.getRange!("test/clip.mp4", 2, 4);
+    expect(part && [...part]).toEqual([2, 3, 4]);
+    expect(await objects.getRange!("test/missing.mp4", 0, 1)).toBeNull();
   });
 
   it("returns null for a missing object (GetObject 404)", async () => {

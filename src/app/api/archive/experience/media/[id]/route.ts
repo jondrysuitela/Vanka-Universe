@@ -8,7 +8,7 @@ import {
   GalleryNotMigratedError,
   selectGallery,
 } from "@/lib/archive/gallery-repository";
-import { readMediaFile } from "@/lib/media/store";
+import { PRIVATE_REVALIDATE, serveMedia } from "@/lib/media/http-response";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,7 +25,7 @@ interface RouteContext {
  *    checked, and this route never calls the admin guards/roles.
  *  - The id MUST belong to the archive's own intro or gallery. A visitor session
  *    can therefore never read arbitrary media, even with a valid PIN.
- *  - Bytes come from the shared `MediaStore` (`readMediaFile`); no storage
+ *  - Bytes come from the shared `MediaStore` (`serveMedia`); no storage
  *    driver is changed and nothing is served from `public/`.
  *  - `access_version` revocation is enforced by session validation on every
  *    request, so a PIN change invalidates stale cookies immediately.
@@ -57,48 +57,9 @@ export async function GET(request: Request, ctx: RouteContext): Promise<Response
       return jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
     }
 
-    const found = await readMediaFile(id);
-    if (!found) {
-      return jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
-    }
-
-    const { record, data } = found;
-    const total = data.byteLength;
-    const baseHeaders: Record<string, string> = {
-      "Content-Type": record.mime,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=0, must-revalidate",
-    };
-
-    const range = request.headers.get("range");
-    if (range) {
-      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-      if (match) {
-        const start = match[1] ? Number(match[1]) : 0;
-        const end = match[2] ? Number(match[2]) : total - 1;
-        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
-          return new Response(null, {
-            status: 416,
-            headers: { ...baseHeaders, "Content-Range": `bytes */${total}` },
-          });
-        }
-        const last = Math.min(end, total - 1);
-        const chunk = new Uint8Array(data.subarray(start, last + 1));
-        return new Response(chunk, {
-          status: 206,
-          headers: {
-            ...baseHeaders,
-            "Content-Range": `bytes ${start}-${last}/${total}`,
-            "Content-Length": String(chunk.byteLength),
-          },
-        });
-      }
-    }
-
-    return new Response(new Uint8Array(data), {
-      status: 200,
-      headers: { ...baseHeaders, "Content-Length": String(total) },
-    });
+    // 304 / 206 (only the requested bytes) / 200; see `serveMedia`.
+    const response = await serveMedia(request, id, PRIVATE_REVALIDATE);
+    return response ?? jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
   } catch (error) {
     if (error instanceof ApiError) return error.toResponse();
     if (error instanceof GalleryNotMigratedError) {

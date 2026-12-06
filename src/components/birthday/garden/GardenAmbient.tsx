@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import type { CSSProperties } from "react";
+import { useReducedMotion } from "framer-motion";
 
 /**
  * Ambient layer of the garden theme (age 2, "Little Garden of Wonders").
@@ -12,9 +13,15 @@ import { motion, useReducedMotion } from "framer-motion";
  * Everything is placed by index arithmetic (no randomness), so the server and
  * the client render the same layer. Under reduced motion only the static
  * light, grass and flowers remain.
+ *
+ * PERFORMANCE: pollen and petals run on CSS keyframes (`vu-float`, `vu-fall`
+ * in globals.css), transform/opacity only, and glow through a gradient rather
+ * than an animated box-shadow.
  */
 
-const POLLEN = Array.from({ length: 30 }, (_, index) => ({
+type ParticleStyle = CSSProperties & Record<`--${string}`, string | number>;
+
+const POLLEN = Array.from({ length: 16 }, (_, index) => ({
   left: (index * 37 + 5) % 100,
   top: 30 + ((index * 53 + 17) % 70),
   size: index % 6 === 0 ? 4 : index % 3 === 0 ? 3 : 2,
@@ -24,7 +31,7 @@ const POLLEN = Array.from({ length: 30 }, (_, index) => ({
   delay: (index % 10) * 0.7,
 }));
 
-const PETALS = Array.from({ length: 14 }, (_, index) => ({
+const PETALS = Array.from({ length: 9 }, (_, index) => ({
   left: (index * 23 + 3) % 100,
   size: 7 + (index % 4) * 3,
   drift: index % 2 === 0 ? 18 : -14,
@@ -113,61 +120,36 @@ export default function GardenAmbient() {
       </svg>
 
       {!reduce &&
-        POLLEN.map((mote, index) => (
-          <motion.span
-            key={`pollen-${index}`}
-            data-testid="garden-pollen"
-            className="absolute rounded-full"
-            style={{
-              left: `${mote.left}%`,
-              top: `${mote.top}%`,
-              width: mote.size,
-              height: mote.size,
-              backgroundColor: "var(--vu-accent-cream)",
-              boxShadow: `0 0 ${mote.size * 3}px var(--vu-accent-cream)`,
-            }}
-            animate={{
-              y: [0, -mote.rise],
-              x: [0, mote.sway, 0],
-              opacity: [0, 0.85, 0],
-            }}
-            transition={{
-              duration: mote.duration,
-              delay: mote.delay,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          />
-        ))}
+        POLLEN.map((mote, index) => {
+          const glow = mote.size * 3;
+          const style: ParticleStyle = {
+            "--fx": `${mote.sway}px`,
+            "--fy": `${-mote.rise}px`,
+            left: `${mote.left}%`,
+            top: `${mote.top}%`,
+            width: glow,
+            height: glow,
+            backgroundImage:
+              "radial-gradient(circle, var(--vu-accent-cream) 0%, var(--vu-accent-cream) 30%, transparent 70%)",
+            animation: `vu-float ${mote.duration.toFixed(1)}s ease-in-out ${mote.delay.toFixed(1)}s infinite both`,
+          };
+          return <span key={`pollen-${index}`} data-testid="garden-pollen" className="vu-anim absolute rounded-full" style={style} />;
+        })}
 
       {!reduce &&
-        PETALS.map((petal, index) => (
-          <motion.span
-            key={`petal-${index}`}
-            data-testid="garden-petal"
-            className="absolute -top-[5%]"
-            style={{
-              left: `${petal.left}%`,
-              width: petal.size,
-              height: petal.size * 1.4,
-              borderRadius: "80% 0 80% 0",
-              backgroundColor: petal.pale ? "var(--vu-accent-pale)" : "var(--vu-accent)",
-            }}
-            animate={{
-              y: ["0vh", "110vh"],
-              x: [0, petal.drift, -petal.drift / 2, petal.drift],
-              rotate: [0, petal.spin],
-              opacity: [0, 0.85, 0.85, 0],
-            }}
-            transition={{
-              duration: petal.duration,
-              delay: petal.delay,
-              repeat: Infinity,
-              ease: "linear",
-              times: [0, 0.1, 0.85, 1],
-            }}
-          />
-        ))}
+        PETALS.map((petal, index) => {
+          const style: ParticleStyle = {
+            "--fx": `${petal.drift}px`,
+            "--spin": `${petal.spin}deg`,
+            left: `${petal.left}%`,
+            width: petal.size,
+            height: petal.size * 1.4,
+            borderRadius: "80% 0 80% 0",
+            backgroundColor: petal.pale ? "var(--vu-accent-pale)" : "var(--vu-accent)",
+            animation: `vu-fall ${petal.duration.toFixed(1)}s linear ${petal.delay.toFixed(1)}s infinite both`,
+          };
+          return <span key={`petal-${index}`} data-testid="garden-petal" className="vu-anim absolute -top-[5%]" style={style} />;
+        })}
     </div>
   );
 }

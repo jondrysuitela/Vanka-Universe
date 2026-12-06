@@ -11,18 +11,24 @@ const h = vi.hoisted(() => ({
   readCalls: [] as string[],
 }));
 
-vi.mock("@/lib/media/store", () => ({
-  MAX_REQUEST_BYTES: 4096,
-  listMedia: vi.fn(),
-  saveMediaUpload: vi.fn(),
-  readMediaFile: (id: string) => {
+vi.mock("@/lib/media/store", async () => {
+  const { sliceMediaRange } = await import("@/lib/media/range");
+  const readMediaFile = (id: string) => {
     h.readCalls.push(id);
     return h.files.get(id) ?? null;
-  },
-  findMediaRecord: vi.fn(() => null),
-  updateMediaMetadata: vi.fn(),
-  deleteMedia: vi.fn(),
-}));
+  };
+  return {
+    MAX_REQUEST_BYTES: 4096,
+    listMedia: vi.fn(),
+    saveMediaUpload: vi.fn(),
+    readMediaFile,
+    readMediaRange: (id: string, spec: import("@/lib/media/range").ByteRangeSpec) =>
+      sliceMediaRange(readMediaFile(id), spec),
+    findMediaRecord: vi.fn(() => null),
+    updateMediaMetadata: vi.fn(),
+    deleteMedia: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/media/references", () => ({
   checkMediaReferences: vi.fn(),

@@ -1,6 +1,12 @@
 import "server-only";
 
 import type { SessionAdmin } from "@/lib/auth/session";
+import {
+  resolveRange,
+  sliceMediaRange,
+  type ByteRangeSpec,
+  type MediaRangeResult,
+} from "@/lib/media/range";
 import { getMediaStore } from "@/lib/media/storage";
 import type {
   DirectUploadInput,
@@ -80,6 +86,27 @@ export async function readMediaFile(
   id: string,
 ): Promise<{ record: MediaRecord; data: Buffer } | null> {
   return getMediaStore().read(id);
+}
+
+/**
+ * The bytes a `Range` request asks for. Uses the provider's ranged read when it
+ * has one (only those bytes leave storage), otherwise reads the whole file and
+ * slices it. An `unsatisfiable` result means the route answers 416.
+ */
+export async function readMediaRange(
+  id: string,
+  spec: ByteRangeSpec,
+): Promise<MediaRangeResult<MediaRecord> | null> {
+  const store = getMediaStore();
+  if (!store.readRange) return sliceMediaRange(await store.read(id), spec);
+
+  const record = await store.find(id);
+  if (!record) return null;
+  const range = resolveRange(spec, record.size);
+  if (range === "unsatisfiable") return { record, unsatisfiable: true, total: record.size };
+  const found = await store.readRange(id, range.start, range.end);
+  if (!found) return null;
+  return { record: found.record, data: found.data, range };
 }
 
 export async function findMediaRecord(id: string): Promise<MediaRecord | null> {

@@ -3,7 +3,7 @@ import {
   BirthdayGalleryUnavailableError,
   isMediaPubliclyRevealed,
 } from "@/lib/birthday/gallery/repository";
-import { readMediaFile } from "@/lib/media/store";
+import { PUBLIC_REVEALED, serveMedia } from "@/lib/media/http-response";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +21,7 @@ interface RouteContext {
  *  - The id MUST belong to a READY media whose upload time falls in an
  *    already-revealed cycle. Everything else is a 404 (not 403), so the route
  *    never confirms the existence of not-yet-public media.
- *  - Bytes come from the shared `MediaStore` (`readMediaFile`); nothing is served
+ *  - Bytes come from the shared `MediaStore` (`serveMedia`); nothing is served
  *    from `public/`.
  *
  * Range requests are supported so the browser can seek a video, with the same
@@ -39,48 +39,9 @@ export async function GET(request: Request, ctx: RouteContext): Promise<Response
       return jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
     }
 
-    const found = await readMediaFile(id);
-    if (!found) {
-      return jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
-    }
-
-    const { record, data } = found;
-    const total = data.byteLength;
-    const baseHeaders: Record<string, string> = {
-      "Content-Type": record.mime,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=0, must-revalidate",
-    };
-
-    const range = request.headers.get("range");
-    if (range) {
-      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-      if (match) {
-        const start = match[1] ? Number(match[1]) : 0;
-        const end = match[2] ? Number(match[2]) : total - 1;
-        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
-          return new Response(null, {
-            status: 416,
-            headers: { ...baseHeaders, "Content-Range": `bytes */${total}` },
-          });
-        }
-        const last = Math.min(end, total - 1);
-        const chunk = new Uint8Array(data.subarray(start, last + 1));
-        return new Response(chunk, {
-          status: 206,
-          headers: {
-            ...baseHeaders,
-            "Content-Range": `bytes ${start}-${last}/${total}`,
-            "Content-Length": String(chunk.byteLength),
-          },
-        });
-      }
-    }
-
-    return new Response(new Uint8Array(data), {
-      status: 200,
-      headers: { ...baseHeaders, "Content-Length": String(total) },
-    });
+    // 304 / 206 (only the requested bytes) / 200; see `serveMedia`.
+    const response = await serveMedia(request, id, PUBLIC_REVEALED);
+    return response ?? jsonError(404, "NOT_FOUND", "Media tidak ditemukan.");
   } catch (error) {
     if (error instanceof ApiError) return error.toResponse();
     if (error instanceof BirthdayGalleryUnavailableError) {

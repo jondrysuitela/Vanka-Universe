@@ -41,6 +41,8 @@ export interface MediaObjectClient {
   ): Promise<{ size: number; contentType: string | null; etag: string; prefix: Buffer } | null>;
   /** Resolves to null when the object does not exist. */
   get(key: string): Promise<Buffer | null>;
+  /** Bytes `start`..`end` (inclusive) only; null when the object is missing. */
+  getRange?(key: string, start: number, end: number): Promise<Buffer | null>;
   /** Cheap existence probe (no body download); false when the object is absent. */
   exists(key: string): Promise<boolean>;
   /** Idempotent: a missing object is treated as already deleted. */
@@ -191,6 +193,17 @@ export function createR2ObjectClient(options: ObjectClientOptions = {}): MediaOb
       try {
         const response = (await client.send(
           new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+        )) as { Body?: unknown };
+        return await bodyToBuffer(response.Body);
+      } catch (error) {
+        if (isNotFound(error)) return null;
+        throw error;
+      }
+    },
+    async getRange(key, start, end) {
+      try {
+        const response = (await client.send(
+          new GetObjectCommand({ Bucket: config.bucket, Key: key, Range: `bytes=${start}-${end}` }),
         )) as { Body?: unknown };
         return await bodyToBuffer(response.Body);
       } catch (error) {

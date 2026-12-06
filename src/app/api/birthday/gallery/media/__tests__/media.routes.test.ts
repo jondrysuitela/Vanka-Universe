@@ -17,8 +17,10 @@ vi.mock("@/lib/db", () => ({
   getPool: () => (globalThis as { __testPool?: unknown }).__testPool,
 }));
 
-vi.mock("@/lib/media/store", () => ({
+vi.mock("@/lib/media/store", async () => ({
   readMediaFile: store.readMediaFile,
+  readMediaRange: async (id: string, spec: import("@/lib/media/range").ByteRangeSpec) =>
+    (await import("@/lib/media/range")).sliceMediaRange(await store.readMediaFile(id), spec),
   findMediaRecord: store.findMediaRecord,
   MediaIndexError: store.MediaIndexError,
 }));

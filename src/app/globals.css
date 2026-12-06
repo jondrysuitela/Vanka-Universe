@@ -242,6 +242,150 @@ html {
   will-change: transform;
 }
 
+/*
+ * Lightweight particle animations for the birthday experiences.
+ *
+ * WHY CSS: the bursts and ambient layers used to animate every particle with
+ * framer-motion, which runs on the main thread each frame (hundreds of nodes).
+ * CSS keyframes on transform/opacity run on the compositor instead. Each
+ * particle sets its own values through custom properties.
+ */
+@keyframes vu-burst {
+  0% {
+    transform: translate3d(0, 0, 0) scale(var(--s0, 0.4)) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    transform: translate3d(var(--x1), var(--y1), 0) scale(var(--s1, 1.1)) rotate(var(--r1, 0deg));
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(var(--x2), var(--y2), 0) scale(var(--s2, 1)) rotate(var(--r2, 0deg));
+    opacity: var(--o2, 0.9);
+  }
+  100% {
+    transform: translate3d(var(--x3), var(--y3), 0) scale(var(--s3, 0.3)) rotate(var(--r3, 0deg));
+    opacity: 0;
+  }
+}
+
+@keyframes vu-pulse {
+  0%,
+  100% {
+    opacity: var(--o-lo, 0.15);
+    transform: scale(var(--s-lo, 0.8));
+  }
+  50% {
+    opacity: var(--o-hi, 0.9);
+    transform: scale(var(--s-hi, 1.25));
+  }
+}
+
+@keyframes vu-float {
+  0% {
+    transform: translate3d(0, 0, 0) scale(var(--s-lo, 1));
+    opacity: 0;
+  }
+  50% {
+    transform: translate3d(var(--fx, 0px), calc(var(--fy, 0px) / 2), 0) scale(var(--s-hi, 1));
+    opacity: var(--o-hi, 0.85);
+  }
+  100% {
+    transform: translate3d(0, var(--fy, 0px), 0) scale(var(--s-lo, 1));
+    opacity: 0;
+  }
+}
+
+/* A burst that fires in the first ~17% of the cycle, then waits. */
+@keyframes vu-firework {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.2);
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.8;
+  }
+  17% {
+    transform: translate3d(var(--fx, 0px), var(--fy, 0px), 0) scale(0.1);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(var(--fx, 0px), var(--fy, 0px), 0) scale(0.1);
+    opacity: 0;
+  }
+}
+
+@keyframes vu-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(calc(var(--fx, 0px) * -0.5), 55vh, 0) rotate(calc(var(--spin, 0deg) / 2));
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(var(--fx, 0px), 110vh, 0) rotate(var(--spin, 0deg));
+    opacity: 0;
+  }
+}
+
+@keyframes vu-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+/* Crosses the screen in the first part of the cycle (--active), then waits. */
+@keyframes vu-glide {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  20% {
+    transform: translate3d(40vw, var(--gy, -30px), 0);
+  }
+  36% {
+    opacity: 1;
+  }
+  40% {
+    transform: translate3d(120vw, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(120vw, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes vu-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vu-anim {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

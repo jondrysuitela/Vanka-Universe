@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 /**
@@ -77,6 +77,129 @@ const PETAL_COLOR: Record<Spark["tone"], string> = {
 const STAR_CLIP =
   "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
 
+/**
+ * Upper bound on particles per burst. Above this the field looks the same but
+ * phones start dropping frames; callers may still ask for more.
+ */
+const MAX_PARTICLES = 64;
+
+type Shape = "spark" | "petal" | "star" | "puff";
+
+/** Inline style with CSS custom properties (read by the `vu-burst` keyframes). */
+type ParticleStyle = CSSProperties & Record<`--${string}`, string | number>;
+
+const vmax = (value: number) => `${value.toFixed(2)}vmax`;
+const deg = (value: number) => `${value.toFixed(1)}deg`;
+
+/**
+ * One particle, animated by the CSS `vu-burst` keyframes (compositor-only
+ * transform/opacity) instead of a per-particle framer-motion animation.
+ */
+function BurstParticle({ spark, shape, seconds }: { spark: Spark; shape: Shape; seconds: number }) {
+  const x = Math.cos(spark.angle) * spark.distance;
+  const y = Math.sin(spark.angle) * spark.distance;
+  const timing = (factor: number) =>
+    `vu-burst ${Math.min(spark.duration * factor, seconds).toFixed(2)}s ease-out ${spark.delay.toFixed(2)}s both`;
+  const path = { "--x1": vmax(x * 0.35), "--x2": vmax(x), "--x3": vmax(x + spark.drift) };
+
+  if (shape === "petal") {
+    // Derived from the drift (not a new PRNG draw), so adding petals never
+    // changes the spark field of the other themes.
+    const spin = spark.drift * 16;
+    const width = spark.size * 2.2;
+    const height = spark.size * 3.4;
+    const style: ParticleStyle = {
+      ...path,
+      // Petals drift down a little as they fly out.
+      "--y1": vmax(y * 0.35),
+      "--y2": vmax(y + 6),
+      "--y3": vmax(y + spark.drift + 14),
+      "--s1": 1.1,
+      "--s3": 0.7,
+      "--r1": deg(spin * 0.4),
+      "--r2": deg(spin),
+      "--r3": deg(spin * 1.3),
+      width,
+      height,
+      marginLeft: -width / 2,
+      marginTop: -height / 2,
+      borderRadius: "80% 0 80% 0",
+      backgroundColor: PETAL_COLOR[spark.tone],
+      animation: timing(1.2),
+    };
+    return <span data-testid="burst-petal" className="vu-anim absolute left-1/2 top-1/2" style={style} />;
+  }
+
+  if (shape === "puff") {
+    // Soft cloud puffs that float up a little as they spread.
+    const puffSize = spark.size * 7;
+    const style: ParticleStyle = {
+      ...path,
+      "--y1": vmax(y * 0.35 - 4),
+      "--y2": vmax(y - 8),
+      "--y3": vmax(y + spark.drift - 14),
+      "--s0": 0.3,
+      "--s2": 1.3,
+      "--s3": 1.5,
+      "--o2": 0.8,
+      width: puffSize,
+      height: puffSize * 0.7,
+      marginLeft: -puffSize / 2,
+      marginTop: -puffSize * 0.35,
+      backgroundImage:
+        "radial-gradient(ellipse at 45% 40%, rgba(var(--vu-text-rgb),0.95) 0%, rgba(var(--vu-text-rgb),0.6) 45%, rgba(var(--vu-text-rgb),0) 72%)",
+      animation: timing(1.2),
+    };
+    return (
+      <span data-testid="burst-puff" className="vu-anim absolute left-1/2 top-1/2 rounded-full" style={style} />
+    );
+  }
+
+  const straight = { "--y1": vmax(y * 0.35), "--y2": vmax(y), "--y3": vmax(y + spark.drift) };
+
+  if (shape === "star") {
+    // Like the petals, the spin comes from the drift, so the spark field of
+    // the other themes is unchanged.
+    const spin = spark.drift * 12;
+    const starSize = spark.size * 3;
+    const style: ParticleStyle = {
+      ...path,
+      ...straight,
+      "--s1": 1.2,
+      "--r1": deg(spin * 0.5),
+      "--r2": deg(spin),
+      "--r3": deg(spin * 1.4),
+      width: starSize,
+      height: starSize,
+      marginLeft: -starSize / 2,
+      marginTop: -starSize / 2,
+      clipPath: STAR_CLIP,
+      backgroundColor: TONE_COLOR[spark.tone],
+      animation: timing(1.1),
+    };
+    return <span data-testid="burst-star" className="vu-anim absolute left-1/2 top-1/2" style={style} />;
+  }
+
+  // Round glitter. The glow is a radial gradient inside the particle itself:
+  // an animated box-shadow repaints every frame, a gradient does not.
+  const glow = spark.size * 2.4;
+  const color = TONE_COLOR[spark.tone];
+  const style: ParticleStyle = {
+    ...path,
+    ...straight,
+    "--s2": 0.9,
+    "--s3": 0.2,
+    "--o2": 0.85,
+    width: glow,
+    height: glow,
+    marginLeft: -glow / 2,
+    marginTop: -glow / 2,
+    backgroundImage: `radial-gradient(circle, ${color} 0%, ${color} 26%, transparent 68%)`,
+    animation: timing(1),
+  };
+  return <span className="vu-anim absolute left-1/2 top-1/2 rounded-full" style={style} />;
+}
+
 export default function GlitterBurst({
   active,
   /** Matches the reveal animation of the caller (box ~1.5s, letter ~1.1s). */
@@ -94,7 +217,7 @@ export default function GlitterBurst({
    * "star" (small spinning stars, storybook theme) or "puff" (soft little
    * clouds drifting upward, sky theme).
    */
-  shape?: "spark" | "petal" | "star" | "puff";
+  shape?: Shape;
 }) {
   const reduce = useReducedMotion();
   const sparks = useMemo(() => buildSparks(seed, count), [seed, count]);
@@ -152,144 +275,11 @@ export default function GlitterBurst({
             transition={{ duration: reduce ? 0.6 : 1.15, ease: "easeOut" }}
           />
 
-          {/* Spark field, spreading out to the screen edges and fading. */}
+          {/* Particle field, spreading out to the screen edges and fading. */}
           {!reduce &&
-            sparks.map((spark, index) => {
-              const x = Math.cos(spark.angle) * spark.distance;
-              const y = Math.sin(spark.angle) * spark.distance;
-              if (shape === "petal") {
-                // Derived from the drift (not a new PRNG draw), so adding petals
-                // never changes the spark field of the other themes.
-                const spin = spark.drift * 16;
-                const width = spark.size * 2.2;
-                const height = spark.size * 3.4;
-                return (
-                  <motion.span
-                    key={index}
-                    data-testid="burst-petal"
-                    className="absolute left-1/2 top-1/2"
-                    style={{
-                      width,
-                      height,
-                      marginLeft: -width / 2,
-                      marginTop: -height / 2,
-                      borderRadius: "80% 0 80% 0",
-                      backgroundColor: PETAL_COLOR[spark.tone],
-                      opacity: 0.9,
-                    }}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.4, rotate: 0 }}
-                    animate={{
-                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
-                      // Petals drift down a little as they fly out.
-                      y: [`0vmax`, `${y * 0.35}vmax`, `${y + 6}vmax`, `${y + spark.drift + 14}vmax`],
-                      opacity: [0, 1, 0.9, 0],
-                      scale: [0.4, 1.1, 1, 0.7],
-                      rotate: [0, spin * 0.4, spin, spin * 1.3],
-                    }}
-                    transition={{
-                      duration: Math.min(spark.duration * 1.2, seconds),
-                      delay: spark.delay,
-                      ease: "easeOut",
-                      times: [0, 0.25, 0.65, 1],
-                    }}
-                  />
-                );
-              }
-              if (shape === "puff") {
-                // Soft cloud puffs that float up a little as they spread.
-                const puffSize = spark.size * 7;
-                return (
-                  <motion.span
-                    key={index}
-                    data-testid="burst-puff"
-                    className="absolute left-1/2 top-1/2 rounded-full"
-                    style={{
-                      width: puffSize,
-                      height: puffSize * 0.7,
-                      marginLeft: -puffSize / 2,
-                      marginTop: -puffSize * 0.35,
-                      backgroundImage:
-                        "radial-gradient(ellipse at 45% 40%, rgba(var(--vu-text-rgb),0.95) 0%, rgba(var(--vu-text-rgb),0.6) 45%, rgba(var(--vu-text-rgb),0) 72%)",
-                    }}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
-                    animate={{
-                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
-                      y: [`0vmax`, `${y * 0.35 - 4}vmax`, `${y - 8}vmax`, `${y + spark.drift - 14}vmax`],
-                      opacity: [0, 0.95, 0.8, 0],
-                      scale: [0.3, 1.1, 1.3, 1.5],
-                    }}
-                    transition={{
-                      duration: Math.min(spark.duration * 1.2, seconds),
-                      delay: spark.delay,
-                      ease: "easeOut",
-                      times: [0, 0.25, 0.65, 1],
-                    }}
-                  />
-                );
-              }
-              if (shape === "star") {
-                // Like the petals, the spin comes from the drift, so the spark
-                // field of the other themes is unchanged.
-                const spin = spark.drift * 12;
-                const starSize = spark.size * 3;
-                return (
-                  <motion.span
-                    key={index}
-                    data-testid="burst-star"
-                    className="absolute left-1/2 top-1/2"
-                    style={{
-                      width: starSize,
-                      height: starSize,
-                      marginLeft: -starSize / 2,
-                      marginTop: -starSize / 2,
-                      clipPath: STAR_CLIP,
-                      backgroundColor: TONE_COLOR[spark.tone],
-                    }}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.4, rotate: 0 }}
-                    animate={{
-                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
-                      y: [`0vmax`, `${y * 0.35}vmax`, `${y}vmax`, `${y + spark.drift}vmax`],
-                      opacity: [0, 1, 0.9, 0],
-                      scale: [0.4, 1.2, 1, 0.3],
-                      rotate: [0, spin * 0.5, spin, spin * 1.4],
-                    }}
-                    transition={{
-                      duration: Math.min(spark.duration * 1.1, seconds),
-                      delay: spark.delay,
-                      ease: "easeOut",
-                      times: [0, 0.25, 0.65, 1],
-                    }}
-                  />
-                );
-              }
-              return (
-                <motion.span
-                  key={index}
-                  className="absolute left-1/2 top-1/2 rounded-full"
-                  style={{
-                    width: spark.size,
-                    height: spark.size,
-                    marginLeft: -spark.size / 2,
-                    marginTop: -spark.size / 2,
-                    backgroundColor: TONE_COLOR[spark.tone],
-                    boxShadow: `0 0 ${spark.size * 3}px ${TONE_COLOR[spark.tone]}`,
-                  }}
-                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
-                  animate={{
-                    x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
-                    y: [`0vmax`, `${y * 0.35}vmax`, `${y}vmax`, `${y + spark.drift}vmax`],
-                    opacity: [0, 1, 0.85, 0],
-                    scale: [0.4, 1.1, 0.9, 0.2],
-                  }}
-                  transition={{
-                    duration: Math.min(spark.duration, seconds),
-                    delay: spark.delay,
-                    ease: "easeOut",
-                    times: [0, 0.25, 0.65, 1],
-                  }}
-                />
-              );
-            })}
+            sparks.slice(0, Math.min(count, MAX_PARTICLES)).map((spark, index) => (
+              <BurstParticle key={index} spark={spark} shape={shape} seconds={seconds} />
+            ))}
 
           {/* Final warm wash so the transition never ends on a hard cut. */}
           <motion.div

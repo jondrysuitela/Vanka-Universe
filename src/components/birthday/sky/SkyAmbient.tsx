@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import type { CSSProperties } from "react";
+import { useReducedMotion } from "framer-motion";
 
 import Cloud from "./Cloud";
 
@@ -14,7 +15,12 @@ import Cloud from "./Cloud";
  * Everything is placed by index arithmetic (no randomness), so the server and
  * the client render the same layer. Under reduced motion the sun and the clouds
  * stay where they are.
+ *
+ * PERFORMANCE: clouds and birds move with CSS keyframes (`vu-drift`,
+ * `vu-glide` in globals.css), transform only, on the compositor.
  */
+
+type ParticleStyle = CSSProperties & Record<`--${string}`, string | number>;
 
 const CLOUDS = [
   { top: 8, width: 26, depth: 0, start: 4 },
@@ -58,44 +64,43 @@ export default function SkyAmbient() {
 
       {CLOUDS.map((cloud, index) => {
         const depth = DEPTH[cloud.depth];
+        const style: ParticleStyle = {
+          "--dx": `${depth.drift}vw`,
+          "--dy": `${index % 2 ? -10 : 10}px`,
+          top: `${cloud.top}%`,
+          left: `${cloud.start}%`,
+          width: `${cloud.width}vw`,
+          opacity: depth.opacity,
+          animation: reduce ? undefined : `vu-drift ${depth.duration}s ease-in-out ${index * 1.5}s infinite`,
+        };
         return (
-          <motion.div
-            key={`${cloud.top}-${cloud.start}`}
-            data-testid="sky-cloud"
-            className="absolute"
-            style={{ top: `${cloud.top}%`, left: `${cloud.start}%`, width: `${cloud.width}vw`, opacity: depth.opacity }}
-            animate={
-              reduce
-                ? undefined
-                : { x: ["0vw", `${depth.drift}vw`, "0vw"], y: [0, index % 2 ? -10 : 10, 0] }
-            }
-            transition={{ duration: depth.duration, repeat: Infinity, ease: "easeInOut", delay: index * 1.5 }}
-          >
+          <div key={`${cloud.top}-${cloud.start}`} data-testid="sky-cloud" className="vu-anim absolute" style={style}>
             <Cloud className="h-auto w-full" />
-          </motion.div>
+          </div>
         );
       })}
 
       {!reduce &&
-        BIRDS.map((bird, index) => (
-          <motion.svg
-            key={`bird-${index}`}
-            viewBox="0 0 40 16"
-            className="absolute -left-[6%] h-3 w-8"
-            style={{ top: `${bird.top}%` }}
-            animate={{ x: ["0vw", "115vw"], y: [0, -24, 6, -12] }}
-            transition={{ duration: bird.duration, delay: bird.delay, repeat: Infinity, repeatDelay: 10, ease: "linear" }}
-          >
-            <path
-              d="M2 10 Q 10 2 20 9 Q 30 2 38 10"
-              fill="none"
-              style={{ stroke: "var(--vu-text)" }}
-              strokeOpacity="0.6"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </motion.svg>
-        ))}
+        BIRDS.map((bird, index) => {
+          // The crossing fills 40% of the cycle (see `vu-glide`); the rest is the pause.
+          const style: ParticleStyle = {
+            "--gy": "-24px",
+            top: `${bird.top}%`,
+            animation: `vu-glide ${(bird.duration / 0.4).toFixed(1)}s linear ${bird.delay}s infinite both`,
+          };
+          return (
+            <svg key={`bird-${index}`} viewBox="0 0 40 16" className="vu-anim absolute -left-[6%] h-3 w-8" style={style}>
+              <path
+                d="M2 10 Q 10 2 20 9 Q 30 2 38 10"
+                fill="none"
+                style={{ stroke: "var(--vu-text)" }}
+                strokeOpacity="0.6"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          );
+        })}
     </div>
   );
 }

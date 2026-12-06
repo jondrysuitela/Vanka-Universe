@@ -12,20 +12,26 @@ vi.mock("@/lib/db", () => ({
   getPool: () => (globalThis as { __testPool?: unknown }).__testPool,
 }));
 
-vi.mock("@/lib/media/store", () => ({
-  // Deliberately small so the REAL streaming enforcement can be exercised with
-  // cheap synthetic bodies. The production value is 50 MiB + 1 MiB (store.ts).
-  MAX_REQUEST_BYTES: 4096,
-  listMedia: vi.fn(),
-  saveMediaUpload: vi.fn(),
-  readMediaFile: vi.fn(),
-  replaceMediaImage: vi.fn(),
-  findMediaRecord: vi.fn(),
-  updateMediaMetadata: vi.fn(),
-  deleteMedia: vi.fn(),
-  createDirectMediaUpload: vi.fn(),
-  completeDirectMediaUpload: vi.fn(),
-}));
+vi.mock("@/lib/media/store", async () => {
+  const { sliceMediaRange } = await import("@/lib/media/range");
+  const readMediaFile = vi.fn();
+  return {
+    // Deliberately small so the REAL streaming enforcement can be exercised with
+    // cheap synthetic bodies. The production value is 50 MiB + 1 MiB (store.ts).
+    MAX_REQUEST_BYTES: 4096,
+    listMedia: vi.fn(),
+    saveMediaUpload: vi.fn(),
+    readMediaFile,
+    readMediaRange: async (id: string, spec: import("@/lib/media/range").ByteRangeSpec) =>
+      sliceMediaRange(await readMediaFile(id), spec),
+    replaceMediaImage: vi.fn(),
+    findMediaRecord: vi.fn(),
+    updateMediaMetadata: vi.fn(),
+    deleteMedia: vi.fn(),
+    createDirectMediaUpload: vi.fn(),
+    completeDirectMediaUpload: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/media/references", () => ({
   checkMediaReferences: vi.fn(),

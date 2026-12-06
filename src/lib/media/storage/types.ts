@@ -86,6 +86,12 @@ export interface MediaStore {
     metadata?: MediaUploadMetadata,
   ): Promise<MediaRecord>;
   read(id: string): Promise<MediaReadResult | null>;
+  /**
+   * Optional: read only bytes `start`..`end` (inclusive) of a file, so a video
+   * seek or a Range request does not download the whole object. Providers
+   * without it fall back to `read`.
+   */
+  readRange?(id: string, start: number, end: number): Promise<MediaReadResult | null>;
   find(id: string): Promise<MediaRecord | null>;
   replaceImage(id: string, file: File): Promise<MediaRecord | null>;
   updateMetadata(id: string, patch: MediaMetadataPatch): Promise<MediaRecord | null>;

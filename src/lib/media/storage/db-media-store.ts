@@ -317,6 +317,22 @@ export function createDbMediaStore(options: DbMediaStoreOptions): DirectUploadMe
     return { record: rowToRecord(row), data };
   }
 
+  async function readRange(
+    id: string,
+    start: number,
+    end: number,
+  ): Promise<{ record: MediaRecord; data: Buffer } | null> {
+    const row = await selectReadyMediaObject(pool, id);
+    if (!row) return null;
+
+    // Clients without ranged reads still work: whole object, then sliced.
+    const data = objects.getRange
+      ? await objects.getRange(row.storage_key, start, end)
+      : ((await objects.get(row.storage_key))?.subarray(start, end + 1) ?? null);
+    if (data === null) return null;
+    return { record: rowToRecord(row), data };
+  }
+
   async function replaceImage(id: string, file: File): Promise<MediaRecord | null> {
     const row = await selectReadyMediaObject(pool, id);
     if (!row) return null;
@@ -392,6 +408,7 @@ export function createDbMediaStore(options: DbMediaStoreOptions): DirectUploadMe
     list,
     save,
     read,
+    readRange,
     find,
     replaceImage,
     updateMetadata,

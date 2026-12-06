@@ -380,6 +380,29 @@ export function createR2MediaStore(options: R2MediaOptions = {}): MediaStore {
     }
   }
 
+  async function readRange(
+    id: string,
+    start: number,
+    end: number,
+  ): Promise<{ record: MediaRecord; data: Buffer } | null> {
+    const records = await readIndex();
+    const record = records.find((row) => row.id === id);
+    if (!record) return null;
+
+    const key = objectKeyFor(record.id, record.mime);
+    try {
+      const response = (await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=${start}-${end}` }),
+      )) as { Body?: unknown };
+      const data = await bodyToBuffer(response.Body);
+      if (data === null) return null;
+      return { record, data };
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
   async function find(id: string): Promise<MediaRecord | null> {
     const records = await readIndex();
     return records.find((row) => row.id === id) ?? null;
@@ -490,5 +513,5 @@ export function createR2MediaStore(options: R2MediaOptions = {}): MediaStore {
     });
   }
 
-  return { list, save, read, find, replaceImage, updateMetadata, remove };
+  return { list, save, read, readRange, find, replaceImage, updateMetadata, remove };
 }

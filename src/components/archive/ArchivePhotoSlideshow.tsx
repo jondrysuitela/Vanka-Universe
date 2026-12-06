@@ -8,6 +8,7 @@ import {
   formatMemoryDate,
   type VisitorExperiencePhoto,
 } from "@/lib/archive/visitor";
+import { usePreloadImages } from "@/lib/media/preload";
 
 /** Seconds each photo stays on screen while the slideshow plays. */
 export const SLIDE_SECONDS = 5;
@@ -48,6 +49,16 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
   );
   const goPrev = useCallback(() => goTo(safeIndex - 1, -1), [goTo, safeIndex]);
   const goNext = useCallback(() => goTo(safeIndex + 1, 1), [goTo, safeIndex]);
+
+  // The next and previous photos download in the background, so moving on
+  // shows them at once instead of starting the download then.
+  const neighbours =
+    count > 1
+      ? [...new Set([safeIndex + 1, safeIndex - 1, safeIndex + 2].map((i) => ((i % count) + count) % count))]
+          .filter((i) => i !== safeIndex)
+          .map((i) => experienceMediaUrl(photos[i].mediaId))
+      : [];
+  usePreloadImages(neighbours, 300);
 
   // Autoplay: advance after SLIDE_SECONDS while playing.
   useEffect(() => {
@@ -141,6 +152,8 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
           <img
             src={src}
             alt={alt}
+            decoding="async"
+            fetchPriority="high"
             draggable={false}
             className="max-h-full max-w-full select-none object-contain"
           />
@@ -250,6 +263,7 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
                     src={experienceMediaUrl(photo.mediaId)}
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </button>

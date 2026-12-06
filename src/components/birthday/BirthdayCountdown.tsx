@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { STAR_PATH } from "./storybook/StoryAmbient";
@@ -23,8 +23,8 @@ const FIREWORKS = [
   { x: 50, y: 18, delay: 1.2, color: "#b6f5cd" },
 ] as const;
 
-const FIREWORK_PARTICLES = Array.from({ length: 26 }, (_, index) => ({
-  angle: (index / 26) * Math.PI * 2,
+const FIREWORK_PARTICLES = Array.from({ length: 18 }, (_, index) => ({
+  angle: (index / 18) * Math.PI * 2,
   distance: 58 + ((index * 37) % 66),
   size: index % 5 === 0 ? 5 : 3,
 }));
@@ -389,32 +389,35 @@ export default function BirthdayCountdown({
                       ease: "easeOut",
                     }}
                   />
-                  {FIREWORK_PARTICLES.map((particle, index) => (
-                    <motion.span
-                      key={index}
-                      className="absolute rounded-full"
-                      style={{
-                        left: `${firework.x}%`,
-                        top: `${firework.y}%`,
-                        width: particle.size,
-                        height: particle.size,
-                        backgroundColor: firework.color,
-                        boxShadow: `0 0 12px 2px ${firework.color}`,
-                      }}
-                      initial={{ x: 0, y: 0, scale: 0.2, opacity: 0 }}
-                      animate={{
-                        x: Math.cos(particle.angle) * particle.distance,
-                        y: Math.sin(particle.angle) * particle.distance,
-                        scale: [0.2, 1.2, 0.1],
-                        opacity: [0, 1, 0],
-                      }}
-                      transition={{
-                        duration: 1.35 + (index % 4) * 0.12,
-                        delay: firework.delay + (index % 3) * 0.025,
-                        ease: "easeOut",
-                      }}
-                    />
-                  ))}
+                  {FIREWORK_PARTICLES.map((particle, index) => {
+                    // CSS `vu-burst` keyframes (compositor-only) with a gradient
+                    // glow, instead of a framer-motion spark with a box-shadow.
+                    const x = Math.cos(particle.angle) * particle.distance;
+                    const y = Math.sin(particle.angle) * particle.distance;
+                    const glow = particle.size * 3;
+                    const style = {
+                      "--x1": `${(x * 0.6).toFixed(1)}px`,
+                      "--y1": `${(y * 0.6).toFixed(1)}px`,
+                      "--x2": `${x.toFixed(1)}px`,
+                      "--y2": `${y.toFixed(1)}px`,
+                      "--x3": `${x.toFixed(1)}px`,
+                      "--y3": `${y.toFixed(1)}px`,
+                      "--s0": 0.2,
+                      "--s1": 1.2,
+                      "--s2": 0.7,
+                      "--s3": 0.1,
+                      "--o2": 0.6,
+                      left: `${firework.x}%`,
+                      top: `${firework.y}%`,
+                      width: glow,
+                      height: glow,
+                      marginLeft: -glow / 2,
+                      marginTop: -glow / 2,
+                      backgroundImage: `radial-gradient(circle, ${firework.color} 0%, ${firework.color} 28%, transparent 70%)`,
+                      animation: `vu-burst ${(1.35 + (index % 4) * 0.12).toFixed(2)}s ease-out ${(firework.delay + (index % 3) * 0.025).toFixed(3)}s both`,
+                    } as CSSProperties;
+                    return <span key={index} className="vu-anim absolute rounded-full" style={style} />;
+                  })}
                   {burstIndex === 0 && (
                     <span className="sr-only">Kembang api merayakan ulang tahun Vanka</span>
                   )}
