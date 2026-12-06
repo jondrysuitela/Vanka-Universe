@@ -1,4 +1,4 @@
-import { ApiError, jsonError, jsonOk, requireRole, requireSession } from "@/lib/auth/guard";
+import { ApiError, isTrustedOrigin, jsonError, jsonOk, requireRole, requireSession } from "@/lib/auth/guard";
 import { MEDIA_OPERATOR_ROLES } from "@/lib/media/policy";
 import { limitRequestBody } from "@/lib/media/request-body";
 import { describeMediaStoreError } from "@/lib/media/storage/error-mapping";
@@ -67,16 +67,7 @@ function parseCollection(raw: string | null): MediaCollection {
  * header, so the origin + custom-header pair stays meaningful.
  */
 function assertSafeUpload(request: Request): void {
-  const origin = request.headers.get("origin");
-  const url = new URL(request.url);
-  const trustedOrigins = (
-    process.env.APP_ORIGINS ?? process.env.APP_ORIGIN ?? url.origin
-  )
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-
-  if (!origin || !trustedOrigins.includes(origin)) {
+  if (!isTrustedOrigin(request)) {
     throw new ApiError(403, "ORIGIN_REJECTED", "Origin tidak diizinkan.");
   }
 

@@ -21,8 +21,9 @@ import { ARCHIVE_VISITOR_MESSAGES } from "@/lib/archive/visitor";
  * AUTO-LOCK: leaving the route ends the visitor session. Three mechanisms cover
  * the ways a page can be left:
  *  - `pagehide` + `sendBeacon` — a full page unload (refresh, tab close,
- *    external navigation). A beacon survives the unload; a plain fetch would be
- *    cancelled by the browser.
+ *    external navigation) or the page entering the back/forward cache. A
+ *    beacon survives the unload; a plain fetch would be cancelled by the
+ *    browser. A page restored from that cache shows the PIN gate again.
  *  - `beforeunload` — the same case, additionally asking the browser to warn
  *    the visitor that the archive will lock.
  *  - the unmount cleanup — a client-side navigation (Next.js `router.push`,
@@ -122,19 +123,31 @@ export default function ArsipIbuPage() {
 
     /**
      * `pagehide` fires on unload AND when the page enters the back/forward
-     * cache. A cached page that is restored is still "on the archive", so it
-     * must NOT be locked: only a real departure does that.
+     * cache. Both lock: a cached page may never be restored (it is evicted, or
+     * the visitor opens the URL again instead of pressing Back), and skipping
+     * the lock there left the session open, so the archive opened without a
+     * PIN.
      */
-    const handlePageHide = (event: PageTransitionEvent) => {
-      if (event.persisted) return;
+    const handlePageHide = () => {
       lockArchive();
+    };
+
+    /**
+     * A page restored from the back/forward cache still shows what was on
+     * screen, but its session was revoked when it was hidden: show the PIN
+     * gate instead of the old content.
+     */
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setPhase("locked");
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
       // Unmount = the visitor navigated away (client-side navigation).
       lockArchive();
     };

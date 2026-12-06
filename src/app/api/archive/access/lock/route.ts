@@ -1,4 +1,4 @@
-import { ApiError, jsonError, jsonOk } from "@/lib/auth/guard";
+import { ApiError, isTrustedOrigin, jsonError, jsonOk } from "@/lib/auth/guard";
 import { describeArchiveAccessError } from "@/lib/archive/access/error-mapping";
 import {
   clearArchiveAccessCookie,
@@ -39,10 +39,8 @@ import {
  */
 export async function POST(request: Request): Promise<Response> {
   try {
-    const url = new URL(request.url);
-    const expectedOrigin = process.env.APP_ORIGIN ?? url.origin;
-    const origin = request.headers.get("origin");
-    if (!origin || origin !== expectedOrigin) {
+    // Same trusted-origin list as every other mutation (apex AND www).
+    if (!isTrustedOrigin(request)) {
       throw new ApiError(403, "ORIGIN_REJECTED", "Origin tidak diizinkan.");
     }
 

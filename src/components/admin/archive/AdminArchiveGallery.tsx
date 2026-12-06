@@ -165,6 +165,12 @@ export default function AdminArchiveGallery() {
 
   const dirty = !galleryStatesEqual(gallery, baseline);
 
+  // Latest arrangement, read after a long upload (the closure's copy is stale).
+  const galleryRef = useRef(gallery);
+  useEffect(() => {
+    galleryRef.current = gallery;
+  }, [gallery]);
+
   // Revoke preview URLs when the upload panel unmounts.
   useEffect(() => {
     const urls = uploadObjectUrls.current;
@@ -437,14 +443,11 @@ export default function AdminArchiveGallery() {
 
       if (completed.length > 0) {
         await refreshMedia();
-        // New uploads join the gallery arrangement right away (as unsaved
-        // changes), so they are not left forgotten in the media library.
-        setGallery((current) => addAllMedia(current, uploadedMedia).state);
-        showToast({
-          title: completed.length === 1 ? "File tersimpan" : "Semua file tersimpan",
-          message: `${completed.length} file diunggah dan ditambahkan ke susunan galeri. Tekan “Simpan ke Server” agar tampil di Arsip Privat.`,
-          type: "success",
-        });
+        // New uploads join the gallery AND are saved to the server right away.
+        // Leaving them as unsaved changes meant they never reached the visitor
+        // archive when "Simpan ke Server" was not pressed afterwards.
+        const next = addAllMedia(galleryRef.current, uploadedMedia).state;
+        await persistGallery(next, `${completed.length} file diunggah dan langsung tampil di Arsip Privat.`);
       }
 
       if (failed.length > 0) {
@@ -464,15 +467,10 @@ export default function AdminArchiveGallery() {
     else void reloadFromServer();
   }
 
-  function handleAddAllUnused() {
+  async function handleAddAllUnused() {
     const result = addAllMedia(gallery, unusedArchiveMedia(gallery, mediaState.files));
     if (result.added === 0) return;
-    setGallery(result.state);
-    showToast({
-      title: "Ditambahkan ke galeri",
-      message: `${result.added} media arsip ditambahkan. Tekan “Simpan ke Server” agar tampil di Arsip Privat.`,
-      type: "success",
-    });
+    await persistGallery(result.state, `${result.added} media arsip ditambahkan dan langsung tampil di Arsip Privat.`);
   }
 
   function handleAddPhoto(media: MediaFile) {
@@ -510,6 +508,27 @@ export default function AdminArchiveGallery() {
     if (pendingRemove) {
       setGallery(removeVideo(removePhoto(gallery, pendingRemove), pendingRemove));
       setPendingRemove(null);
+    }
+  }
+
+  /**
+   * Put `next` on screen and save it to the server at once. On failure the
+   * arrangement stays on screen as unsaved changes (with the reason), so the
+   * admin can retry with "Simpan ke Server".
+   */
+  async function persistGallery(next: GalleryState, savedMessage: string) {
+    setGallery(next);
+    setSaving(true);
+    try {
+      const result = await saveGallery(fetch, next);
+      if (result.status === "saved") {
+        applyServer(result.gallery);
+        showToast({ title: "Tersimpan di Arsip Privat", message: savedMessage, type: "success" });
+      } else {
+        showToast(gallerySaveMessage(result));
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -583,7 +602,8 @@ export default function AdminArchiveGallery() {
           <button
             type="button"
             onClick={handleAddAllUnused}
-            className="shrink-0 rounded-lg border border-sky-200/50 px-4 py-2 text-xs font-medium text-sky-50 hover:bg-sky-300/10"
+            disabled={saving}
+            className="shrink-0 rounded-lg border border-sky-200/50 px-4 py-2 text-xs font-medium text-sky-50 hover:bg-sky-300/10 disabled:opacity-50"
           >
             Masukkan semua ke galeri
           </button>

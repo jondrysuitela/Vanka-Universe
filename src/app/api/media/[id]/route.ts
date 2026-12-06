@@ -1,4 +1,4 @@
-import { ApiError, assertSafeMutation, jsonError, jsonOk, requireRole, requireSession } from "@/lib/auth/guard";
+import { ApiError, assertSafeMutation, isTrustedOrigin, jsonError, jsonOk, requireRole, requireSession } from "@/lib/auth/guard";
 import { MEDIA_OPERATOR_ROLES } from "@/lib/media/policy";
 import { limitRequestBody } from "@/lib/media/request-body";
 import { checkMediaReferences } from "@/lib/media/references";
@@ -104,10 +104,7 @@ export async function PATCH(request: Request, ctx: RouteContext): Promise<Respon
 /** PUT /api/media/[id] — replace image bytes while preserving its media ID. */
 export async function PUT(request: Request, ctx: RouteContext): Promise<Response> {
   try {
-    const origin = request.headers.get("origin");
-    const url = new URL(request.url);
-    const expectedOrigin = process.env.APP_ORIGIN ?? url.origin;
-    if (!origin || origin !== expectedOrigin) {
+    if (!isTrustedOrigin(request)) {
       throw new ApiError(403, "ORIGIN_REJECTED", "Origin tidak diizinkan.");
     }
     if (!(request.headers.get("content-type") ?? "").toLowerCase().includes("multipart/form-data")) {

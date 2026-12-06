@@ -398,6 +398,25 @@ describe("POST /api/archive/access/lock (beacon-only, no custom header)", () => 
     ).toBe(true);
   });
 
+  it("accepts a beacon from every host in APP_ORIGINS (apex and www)", async () => {
+    // Regression: this route compared against APP_ORIGIN alone, so the beacon
+    // from the other host got 403 and the archive never locked.
+    vi.stubEnv("APP_ORIGIN", "https://vanka.test");
+    vi.stubEnv("APP_ORIGINS", "https://vanka.test,https://www.vanka.test");
+    try {
+      setup(fake);
+      const headers = beaconHeaders(VISITOR_COOKIE);
+      headers.set("origin", "https://www.vanka.test");
+      const res = await lockPost(
+        new Request("https://www.vanka.test/api/archive/access/lock", { method: "POST", headers }),
+      );
+      expect(res.status).toBe(200);
+      expect(cookies(res).get(ARCHIVE_ACCESS_COOKIE_NAME)?.maxAge).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("rejects a cross-origin beacon", async () => {
     setup(fake);
     const headers = beaconHeaders(VISITOR_COOKIE);

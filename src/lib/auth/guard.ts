@@ -49,20 +49,31 @@ export const API_CUSTOM_HEADER = "x-vanka-request";
  *  - custom header `x-vanka-request: 1` (proves a fetch-style request, which
  *    simple cross-site HTML forms cannot send).
  */
+/**
+ * True when the request's `Origin` is one of the trusted app origins:
+ * `APP_ORIGINS` (comma-separated, e.g. the apex AND the `www` host), else
+ * `APP_ORIGIN`, else the request's own origin.
+ *
+ * EVERY origin check must use this one list. A route that compared against
+ * `APP_ORIGIN` alone rejected requests from the other host (the site
+ * redirects to `www`), which silently broke the archive auto-lock.
+ */
+export function isTrustedOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const url = new URL(request.url);
+  const trustedOrigins = (process.env.APP_ORIGINS ?? process.env.APP_ORIGIN ?? url.origin)
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return trustedOrigins.includes(origin);
+}
+
 export function assertSafeMutation(request: Request): void {
   const method = request.method.toUpperCase();
   if (!MUTATING_METHODS.has(method)) return;
 
-  const origin = request.headers.get("origin");
-  const url = new URL(request.url);
-  const trustedOrigins = (
-    process.env.APP_ORIGINS ?? process.env.APP_ORIGIN ?? url.origin
-  )
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-
-  if (!origin || !trustedOrigins.includes(origin)) {
+  if (!isTrustedOrigin(request)) {
     throw new ApiError(403, "ORIGIN_REJECTED", "Origin tidak diizinkan.");
   }
 

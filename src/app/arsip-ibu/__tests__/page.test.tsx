@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 
 import ArsipIbuPage from "@/app/arsip-ibu/page";
 import { ARCHIVE_VISITOR_MESSAGES } from "@/lib/archive/visitor";
@@ -88,5 +88,28 @@ describe("/arsip-ibu page", () => {
     const headers = (lock?.init?.headers ?? {}) as Record<string, string>;
     expect(headers["content-type"]).toContain("application/json");
     expect(headers["x-vanka-request"]).toBe("1");
+  });
+  it("locks when the page goes into the back/forward cache and asks for the PIN when restored", async () => {
+    const { calls } = installFetchMock((url) => {
+      if (url === "/api/archive/access") return { status: 200, body: { data: { unlocked: true } } };
+      if (url === "/api/archive/experience") return { status: 200, body: { data: FULL } };
+      return { status: 404 };
+    });
+    render(<ArsipIbuPage />);
+    await screen.findByRole("heading", { level: 1, name: "Tentang Ibumu" });
+
+    const hide = new Event("pagehide") as PageTransitionEvent;
+    Object.defineProperty(hide, "persisted", { value: true });
+    act(() => {
+      window.dispatchEvent(hide);
+    });
+    expect(calls.some((call) => /\/api\/archive\/access\/(lock|logout)$/.test(call.url))).toBe(true);
+
+    const show = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(show, "persisted", { value: true });
+    act(() => {
+      window.dispatchEvent(show);
+    });
+    expect(screen.getByRole("group", { name: "PIN" })).toBeTruthy();
   });
 });
