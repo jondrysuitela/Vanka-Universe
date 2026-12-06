@@ -5,7 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import GlitterBurst from "./GlitterBurst";
 import LeafEnvelope from "./garden/LeafEnvelope";
-import type { ExperienceVariant } from "@/lib/birthday/experience-theme";
+import StoryBook from "./storybook/StoryBook";
+import { STAR_PATH } from "./storybook/StoryAmbient";
+import { burstShape } from "./VariantAmbient";
+import { variantCopy, type ExperienceVariant } from "@/lib/birthday/experience-theme";
 
 /**
  * Letter from Ayah — data model + cinematic multi-section reader.
@@ -332,7 +335,7 @@ interface LetterSceneProps {
   preview?: boolean;
   /** Called when the reader reaches the last section and continues. */
   onFinish?: () => void;
-  /** Scene set: "garden" opens a leaf instead of an envelope. */
+  /** Scene set: "garden" opens a leaf, "storybook" a book, instead of an envelope. */
   variant?: ExperienceVariant;
 }
 
@@ -343,6 +346,7 @@ export default function LetterScene({
   variant = "cosmic",
 }: LetterSceneProps) {
   const garden = variant === "garden";
+  const storybook = variant === "storybook";
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -398,8 +402,8 @@ export default function LetterScene({
         active={opening}
         durationMs={reduce ? 350 : 1100}
         seed={0x4c455454}
-        count={garden ? 80 : 110}
-        shape={garden ? "petal" : "spark"}
+        count={variant === "cosmic" ? 110 : 80}
+        shape={burstShape(variant)}
       />
 
       <div className="flex flex-col items-center gap-3 text-center">
@@ -424,6 +428,8 @@ export default function LetterScene({
           >
             {garden ? (
               <LeafEnvelope opening={opening} reduce={Boolean(reduce)} />
+            ) : storybook ? (
+              <StoryBook opening={opening} reduce={Boolean(reduce)} testId="story-letter-book" />
             ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 800 }}>
               <div className="absolute inset-0 rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-envelope-top)] to-[color:var(--vu-surface)] shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]" />
@@ -455,7 +461,7 @@ export default function LetterScene({
               aria-label="Buka surat ulang tahun dari Ayah"
               className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {opening ? "Membuka…" : garden ? "Buka Daun" : "Buka Surat"}
+              {opening ? "Membuka…" : variantCopy(variant).letterButton}
             </button>
           </motion.div>
         ) : (
@@ -465,8 +471,12 @@ export default function LetterScene({
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             data-letter-variant={variant}
-            className={`relative w-full max-w-2xl overflow-hidden border border-[color:var(--vu-accent)]/25 bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
-              garden ? "rounded-[3rem_0.9rem_3rem_0.9rem]" : "rounded-3xl"
+            className={`relative w-full max-w-2xl overflow-hidden bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
+              garden
+                ? "rounded-[3rem_0.9rem_3rem_0.9rem] border border-[color:var(--vu-accent)]/25"
+                : storybook
+                  ? "rounded-[2rem_2rem_0.6rem_0.6rem] border-4 border-double border-[color:var(--vu-accent)]/45"
+                  : "rounded-3xl border border-[color:var(--vu-accent)]/25"
             }`}
           >
             {garden && (
@@ -485,6 +495,16 @@ export default function LetterScene({
                   </g>
                 ))}
               </svg>
+            )}
+            {storybook && (
+              // Story-page corners: a small star in each corner of the page.
+              <div aria-hidden="true" data-testid="story-page-corners" className="pointer-events-none absolute inset-0 -z-10">
+                {["left-3 top-3", "right-3 top-3", "bottom-3 left-3", "bottom-3 right-3"].map((place) => (
+                  <svg key={place} viewBox="-1.1 -1.1 2.2 2.2" className={`absolute h-4 w-4 opacity-40 ${place}`}>
+                    <path d={STAR_PATH} style={{ fill: "var(--vu-accent)" }} />
+                  </svg>
+                ))}
+              </div>
             )}
             <div className="mb-5 flex items-center justify-between gap-4">
               <span className="font-sans text-[0.65rem] uppercase tracking-[0.3em] text-[color:var(--vu-accent)]">

@@ -304,16 +304,87 @@ export function formatBirthdayDateEn(age: number): string {
 /**
  * Scene set of an edition. "cosmic" is the original gift-box / envelope /
  * memory-box experience; "garden" (age 2, "Little Garden of Wonders") opens a
- * seed, a leaf and a flower bud instead. Every age without its own scenes uses
- * "cosmic" with its own colours and copy.
+ * seed, a leaf and a flower bud instead; "storybook" (age 3, "Once Upon a
+ * Little Star") opens a storybook, a story page and a fairy-tale album. Every
+ * age without its own scenes uses "cosmic" with its own colours and copy.
  */
-export type ExperienceVariant = "cosmic" | "garden";
+export type ExperienceVariant = "cosmic" | "garden" | "storybook";
+
+const VARIANT_BY_AGE: Partial<Record<number, ExperienceVariant>> = {
+  2: "garden",
+  3: "storybook",
+};
 
 export function experienceVariant(age: number): ExperienceVariant {
-  return age === 2 ? "garden" : "cosmic";
+  return VARIANT_BY_AGE[age] ?? "cosmic";
 }
 
-export interface ExperienceCopy {
+/** Wording that belongs to a scene set rather than to an age. */
+export interface VariantCopy {
+  introPrompt: string;
+  introButton: string;
+  /** Opening button while the opening animation runs. */
+  introBusy: string;
+  /** Verb of the opening button's accessible label, e.g. "Buka hadiah". */
+  introAction: string;
+  letterButton: string;
+  memoryLabel: string;
+  memoryPrompt: string;
+  memoryButton: string;
+  /** Memory button while the memory scene opens. */
+  memoryBusy: string;
+  closingLabel: string;
+  /** Badge over the countdown celebration. */
+  countdownBadge: string;
+}
+
+const VARIANT_COPY: Record<ExperienceVariant, VariantCopy> = {
+  cosmic: {
+    introPrompt: "Something magical is waiting for you…",
+    introButton: "Buka Hadiah",
+    introBusy: "Membuka…",
+    introAction: "Buka hadiah",
+    letterButton: "Buka Surat",
+    memoryLabel: "Kotak Kenangan",
+    memoryPrompt: "Buka kotak ini untuk melihat galeri kenangan.",
+    memoryButton: "Buka Kenangan",
+    memoryBusy: "Membuka…",
+    closingLabel: "A Universe of Love",
+    countdownBadge: "A new orbit begins",
+  },
+  garden: {
+    introPrompt: "Sebutir benih kecil menunggu sentuhanmu…",
+    introButton: "Sentuh Benih",
+    introBusy: "Tumbuh…",
+    introAction: "Sentuh benih",
+    letterButton: "Buka Daun",
+    memoryLabel: "Taman Kenangan",
+    memoryPrompt: "Sentuh kuncup ini agar kenangan bermekaran.",
+    memoryButton: "Mekarkan Bunga",
+    memoryBusy: "Bermekaran…",
+    closingLabel: "A Garden of Love",
+    countdownBadge: "A new bloom begins",
+  },
+  storybook: {
+    introPrompt: "Pada suatu malam, sebuah buku cerita menunggu untuk dibuka…",
+    introButton: "Buka Buku",
+    introBusy: "Membuka…",
+    introAction: "Buka buku cerita",
+    letterButton: "Buka Halaman",
+    memoryLabel: "Album Dongeng",
+    memoryPrompt: "Buka album ini untuk membaca kisah-kisah kenangan.",
+    memoryButton: "Buka Album",
+    memoryBusy: "Membalik halaman…",
+    closingLabel: "A Story of Love",
+    countdownBadge: "A new chapter begins",
+  },
+};
+
+export function variantCopy(variant: ExperienceVariant): VariantCopy {
+  return VARIANT_COPY[variant];
+}
+
+export interface ExperienceCopy extends VariantCopy {
   /** Which scene set to render. */
   variant: ExperienceVariant;
   /** Theme title, e.g. "Vanka's First Universe". */
@@ -360,23 +431,11 @@ export function experienceCopy(age: number): ExperienceCopy {
   const lower = en.toLowerCase();
   const id = ordinalId(age);
   const variant = experienceVariant(age);
-  const garden = variant === "garden";
+  const scenes = variantCopy(variant);
   return {
     variant,
-    introPrompt: garden
-      ? "Sebutir benih kecil menunggu sentuhanmu…"
-      : "Something magical is waiting for you…",
-    introButton: garden ? "Sentuh Benih" : "Buka Hadiah",
-    introAriaLabel: garden
-      ? `Sentuh benih dan mulai cerita ulang tahun ${id} Vanka`
-      : `Buka hadiah dan mulai cerita ulang tahun ${id} Vanka`,
-    letterButton: garden ? "Buka Daun" : "Buka Surat",
-    memoryLabel: garden ? "Taman Kenangan" : "Kotak Kenangan",
-    memoryPrompt: garden
-      ? "Sentuh kuncup ini agar kenangan bermekaran."
-      : "Buka kotak ini untuk melihat galeri kenangan.",
-    memoryButton: garden ? "Mekarkan Bunga" : "Buka Kenangan",
-    closingLabel: garden ? "A Garden of Love" : "A Universe of Love",
+    ...scenes,
+    introAriaLabel: `${scenes.introAction} dan mulai cerita ulang tahun ${id} Vanka`,
     title: theme?.title ?? `Vanka's ${en} Universe`,
     orbitLine: `${en} Orbit · ${formatBirthdayDateEn(age)}`,
     happyBirthday: `Happy ${en} Birthday, Vanka`,

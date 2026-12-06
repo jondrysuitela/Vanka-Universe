@@ -202,8 +202,9 @@ export const BIRTHDAY_THEMES: readonly BirthdayTheme[] = [
     opening: "Sampul buku cerita terbuka menjadi scene pertama.",
     letter: "Surat disampaikan sebagai halaman cerita bergambar.",
     gallery: "Galeri sebagai lembar-lembar album dongeng.",
-    readiness: "concept",
-    readinessNote: "Metadata/desain saja. Belum ada pengalaman usia 3 yang dibangun.",
+    readiness: "implemented",
+    readinessNote:
+      "Pengalaman ulang tahun ketiga sudah dibangun: sampul buku cerita yang terbuka → pembuka (thumbnail) → surat sebagai halaman cerita → album dongeng tempat setiap kenangan menjadi satu halaman. Latar langit dongeng dengan bulan sabit, bintang bergantungan dan bintang kecil yang meluncur.",
   },
   {
     id: "vanka-birthday-04",

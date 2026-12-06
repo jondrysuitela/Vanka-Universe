@@ -73,6 +73,10 @@ const PETAL_COLOR: Record<Spark["tone"], string> = {
   white: "var(--vu-box-top)",
 };
 
+/** Five-point star outline used by the storybook theme's stars. */
+const STAR_CLIP =
+  "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
+
 export default function GlitterBurst({
   active,
   /** Matches the reveal animation of the caller (box ~1.5s, letter ~1.1s). */
@@ -85,8 +89,11 @@ export default function GlitterBurst({
   durationMs?: number;
   seed?: number;
   count?: number;
-  /** "spark" (round glitter) or "petal" (spinning flower petals, garden theme). */
-  shape?: "spark" | "petal";
+  /**
+   * "spark" (round glitter), "petal" (spinning flower petals, garden theme) or
+   * "star" (small spinning stars, storybook theme).
+   */
+  shape?: "spark" | "petal" | "star";
 }) {
   const reduce = useReducedMotion();
   const sparks = useMemo(() => buildSparks(seed, count), [seed, count]);
@@ -180,6 +187,41 @@ export default function GlitterBurst({
                     }}
                     transition={{
                       duration: Math.min(spark.duration * 1.2, seconds),
+                      delay: spark.delay,
+                      ease: "easeOut",
+                      times: [0, 0.25, 0.65, 1],
+                    }}
+                  />
+                );
+              }
+              if (shape === "star") {
+                // Like the petals, the spin comes from the drift, so the spark
+                // field of the other themes is unchanged.
+                const spin = spark.drift * 12;
+                const starSize = spark.size * 3;
+                return (
+                  <motion.span
+                    key={index}
+                    data-testid="burst-star"
+                    className="absolute left-1/2 top-1/2"
+                    style={{
+                      width: starSize,
+                      height: starSize,
+                      marginLeft: -starSize / 2,
+                      marginTop: -starSize / 2,
+                      clipPath: STAR_CLIP,
+                      backgroundColor: TONE_COLOR[spark.tone],
+                    }}
+                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.4, rotate: 0 }}
+                    animate={{
+                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
+                      y: [`0vmax`, `${y * 0.35}vmax`, `${y}vmax`, `${y + spark.drift}vmax`],
+                      opacity: [0, 1, 0.9, 0],
+                      scale: [0.4, 1.2, 1, 0.3],
+                      rotate: [0, spin * 0.5, spin, spin * 1.4],
+                    }}
+                    transition={{
+                      duration: Math.min(spark.duration * 1.1, seconds),
                       delay: spark.delay,
                       ease: "easeOut",
                       times: [0, 0.25, 0.65, 1],

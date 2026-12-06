@@ -105,10 +105,11 @@ describe("experience copy", () => {
 });
 
 describe("experience variant", () => {
-  it("uses the garden scenes for age 2 only", () => {
+  it("uses the garden scenes for age 2 and the storybook scenes for age 3", () => {
     expect(experienceVariant(2)).toBe("garden");
+    expect(experienceVariant(3)).toBe("storybook");
     for (const theme of BIRTHDAY_THEMES) {
-      if (theme.age !== 2) expect(experienceVariant(theme.age)).toBe("cosmic");
+      if (theme.age > 3 || theme.age === 1) expect(experienceVariant(theme.age)).toBe("cosmic");
     }
   });
 
@@ -122,6 +123,8 @@ describe("experience variant", () => {
     expect(copy.memoryPrompt).toBe("Buka kotak ini untuk melihat galeri kenangan.");
     expect(copy.memoryButton).toBe("Buka Kenangan");
     expect(copy.closingLabel).toBe("A Universe of Love");
+    expect(copy.introAriaLabel).toBe("Buka hadiah dan mulai cerita ulang tahun pertama Vanka");
+    expect(copy.countdownBadge).toBe("A new orbit begins");
   });
 
   it("uses garden wording for age 2", () => {
@@ -132,6 +135,21 @@ describe("experience variant", () => {
     expect(copy.memoryLabel).toBe("Taman Kenangan");
     expect(copy.memoryButton).toBe("Mekarkan Bunga");
     expect(copy.closingLabel).toBe("A Garden of Love");
+    expect(copy.introAriaLabel).toBe("Sentuh benih dan mulai cerita ulang tahun kedua Vanka");
+    expect(copy.memoryBusy).toBe("Bermekaran…");
+  });
+
+  it("uses storybook wording for age 3", () => {
+    const copy = experienceCopy(3);
+    expect(copy.variant).toBe("storybook");
+    expect(copy.title).toBe("Once Upon a Little Star");
+    expect(copy.introButton).toBe("Buka Buku");
+    expect(copy.introAriaLabel).toBe("Buka buku cerita dan mulai cerita ulang tahun ketiga Vanka");
+    expect(copy.letterButton).toBe("Buka Halaman");
+    expect(copy.memoryLabel).toBe("Album Dongeng");
+    expect(copy.memoryButton).toBe("Buka Album");
+    expect(copy.closingLabel).toBe("A Story of Love");
+    expect(copy.countdownBadge).toBe("A new chapter begins");
   });
 });
 

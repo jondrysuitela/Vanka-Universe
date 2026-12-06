@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
-import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
-import GardenAmbient from "./garden/GardenAmbient";
+import { STAR_PATH } from "./storybook/StoryAmbient";
+import VariantAmbient from "./VariantAmbient";
 import GlitterBurst from "./GlitterBurst";
 import {
   BIRTHDAY_CELEBRATION_MS,
@@ -44,12 +44,16 @@ export default function BirthdayCountdown({
 }) {
   const reduce = useReducedMotion();
   const copy = experienceCopy(age);
-  // Garden theme (age 2): a flower cake with two candles, petals instead of
-  // fireworks. Every other age keeps the original cake.
-  const garden = copy.variant === "garden";
+  // Garden theme (age 2): a flower cake with two candles and petals instead of
+  // fireworks. Storybook theme (age 3): a night-blue cake with gold stars and
+  // three candles. Every other age keeps the original cake.
+  const variant = copy.variant;
+  const garden = variant === "garden";
+  const storybook = variant === "storybook";
+  const themed = garden || storybook;
   const candles = garden ? [165, 195] : [151, 180, 209];
-  const haloTint = garden ? "rgba(var(--vu-accent-pale-rgb),0.12)" : "rgba(139,92,246,0.12)";
-  const flashTint = garden ? "rgba(var(--vu-accent-rgb),0.28)" : "rgba(139,92,246,0.28)";
+  const haloTint = themed ? "rgba(var(--vu-accent-pale-rgb),0.12)" : "rgba(139,92,246,0.12)";
+  const flashTint = themed ? "rgba(var(--vu-accent-rgb),0.28)" : "rgba(139,92,246,0.28)";
   const [celebrationReady, setCelebrationReady] = useState(false);
   const celebrating = now >= revealAt;
   const seconds = countdownSecondsUntil(revealAt, now);
@@ -85,7 +89,7 @@ export default function BirthdayCountdown({
       <div aria-hidden="true" className="cosmos-aurora-a absolute -top-32 left-[8%] h-[55vmin] w-[55vmin]" />
       <div aria-hidden="true" className="cosmos-aurora-b absolute right-[4%] top-[30%] h-[45vmin] w-[45vmin]" />
       <div aria-hidden="true" className="cosmos-vignette absolute inset-0" />
-      {celebrationReady && (garden ? <GardenAmbient /> : <BirthdayAmbientEffects />)}
+      {celebrationReady && <VariantAmbient variant={variant} />}
 
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center">
         <p className="font-sans text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-[color:var(--vu-accent)] sm:text-xs">
@@ -128,6 +132,17 @@ export default function BirthdayCountdown({
                   <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" style={{ stopColor: "var(--vu-accent-pale)" }} />
                     <stop offset="1" style={{ stopColor: "var(--vu-accent)" }} />
+                  </linearGradient>
+                </>
+              ) : storybook ? (
+                <>
+                  <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-secondary)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-box-end)" }} />
+                  </linearGradient>
+                  <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-box-top)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-secondary)" }} />
                   </linearGradient>
                 </>
               ) : (
@@ -185,6 +200,23 @@ export default function BirthdayCountdown({
                     ))}
                     <circle r="2.6" style={{ fill: "var(--vu-accent-cream)" }} />
                   </g>
+                ))}
+              </g>
+            ) : storybook ? (
+              <g data-testid="story-cake-stars">
+                {[
+                  [106, 194, 7],
+                  [150, 214, 5],
+                  [210, 212, 6],
+                  [254, 192, 7],
+                  [180, 184, 4],
+                ].map(([x, y, r]) => (
+                  <path
+                    key={x}
+                    d={STAR_PATH}
+                    transform={`translate(${x} ${y}) scale(${r})`}
+                    style={{ fill: "var(--vu-accent)" }}
+                  />
                 ))}
               </g>
             ) : (
@@ -361,7 +393,7 @@ export default function BirthdayCountdown({
                   )}
                 </div>
               ))}
-            <GlitterBurst active durationMs={BIRTHDAY_CELEBRATION_MS} seed={0x27102026} count={150} />
+            <GlitterBurst active durationMs={BIRTHDAY_CELEBRATION_MS} seed={0x27102026} count={150} shape={storybook ? "star" : "spark"} />
             <motion.div
               key="midnight-celebration-title"
               initial={reduce ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.9 }}
@@ -370,7 +402,7 @@ export default function BirthdayCountdown({
               className="relative z-10 mt-6 flex flex-col items-center"
             >
               <p className="mb-3 rounded-full border border-[color:var(--vu-accent-glow)]/45 bg-[color:var(--vu-primary)]/65 px-4 py-1.5 font-sans text-[0.58rem] font-bold uppercase tracking-[0.38em] text-[color:var(--vu-accent-glow)] shadow-[0_0_28px_-8px_rgba(var(--vu-accent-glow-rgb),0.8)] sm:text-[0.68rem]">
-                {garden ? "A new bloom begins" : "A new orbit begins"}
+                {copy.countdownBadge}
               </p>
               <h2 className="bg-gradient-to-b from-white via-[color:var(--vu-accent-cream)] to-[color:var(--vu-accent)] bg-clip-text font-display text-3xl leading-tight text-transparent drop-shadow-[0_0_28px_rgba(var(--vu-accent-glow-rgb),0.55)] sm:text-5xl">
                 Selamat Ulang Tahun,

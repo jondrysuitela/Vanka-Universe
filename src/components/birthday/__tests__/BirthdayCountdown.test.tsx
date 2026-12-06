@@ -80,4 +80,18 @@ describe("BirthdayCountdown", () => {
     expect(screen.queryByTestId("garden-cake-flowers")).toBeNull();
     expect(container.querySelectorAll('path[fill="#ffd36e"]')).toHaveLength(3);
   });
+
+  it("shows a starry storybook cake with three candles for the third birthday", () => {
+    const revealAt = Date.parse("2028-10-26T15:00:00.000Z");
+    const { container, rerender } = render(
+      <BirthdayCountdown revealAt={revealAt} now={revealAt - 5000} onOpenGift={() => {}} age={3} />,
+    );
+    expect(screen.getByText("Once Upon a Little Star")).toBeTruthy();
+    expect(screen.getByTestId("story-cake-stars")).toBeTruthy();
+    expect(screen.queryByTestId("garden-cake-flowers")).toBeNull();
+    expect(container.querySelectorAll('path[fill="#ffd36e"]')).toHaveLength(3);
+
+    rerender(<BirthdayCountdown revealAt={revealAt} now={revealAt} onOpenGift={() => {}} age={3} />);
+    expect(screen.getByText("A new chapter begins")).toBeTruthy();
+  });
 });

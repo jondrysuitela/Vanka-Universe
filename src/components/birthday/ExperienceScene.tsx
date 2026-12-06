@@ -13,11 +13,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
-import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
 import GlitterBurst from "./GlitterBurst";
 import FlowerBud from "./garden/FlowerBud";
-import GardenGallery from "./garden/GardenGallery";
-import GardenAmbient from "./garden/GardenAmbient";
+import GardenGallery, { type GardenGalleryProps } from "./garden/GardenGallery";
+import StoryBook from "./storybook/StoryBook";
+import StorybookGallery from "./storybook/StorybookGallery";
+import StoryFrameScene from "./storybook/StoryFrameScene";
+import VariantAmbient, { burstShape } from "./VariantAmbient";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import { mediaUrlFor } from "@/lib/birthday/experience-media";
@@ -268,14 +270,19 @@ function FrameMedia({
       </div>
     );
   }
-  const garden = copy.variant === "garden";
   return (
     <div className="relative h-full w-full" data-placeholder-variant={copy.variant}>
       <div className="cosmos-sky absolute inset-0" />
       <div className="cosmos-aurora-a absolute -left-1/4 top-0 h-[70%] w-[70%]" />
       <div className="cosmos-aurora-c absolute -right-1/4 bottom-0 h-[70%] w-[70%]" />
       <div className="cosmos-vignette absolute inset-0" />
-      {garden ? <GardenFrameScene /> : <Stars count={16} />}
+      {copy.variant === "garden" ? (
+        <GardenFrameScene />
+      ) : copy.variant === "storybook" ? (
+        <StoryFrameScene />
+      ) : (
+        <Stars count={16} />
+      )}
       <div className="relative z-10 flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
         <span className="text-shadow font-script text-[clamp(0.8rem,2.8vw,1.5rem)] leading-tight text-[color:var(--vu-accent-script)]">
           “a frame for our little light”
@@ -367,7 +374,9 @@ function PhotoFrame({
   const frameShape =
     variant === "garden"
       ? "rounded-[3rem_1rem_3rem_1rem] border-2 border-[color:var(--vu-accent)]/40 shadow-[0_0_40px_-12px_rgba(var(--vu-accent-rgb),0.6)]"
-      : "rounded-3xl border border-[color:var(--vu-accent)]/25";
+      : variant === "storybook"
+        ? "rounded-[2.5rem_2.5rem_0.75rem_0.75rem] border-4 border-double border-[color:var(--vu-accent)]/55 shadow-[0_0_40px_-12px_rgba(var(--vu-accent-rgb),0.6)]"
+        : "rounded-3xl border border-[color:var(--vu-accent)]/25";
   return (
     <figure
       className={`relative w-full overflow-hidden ${unframed ? "" : frameShape} ${className ?? ""}`}
@@ -624,6 +633,14 @@ const MEMORY_PARTICLES = Array.from({ length: 16 }, (_, i) => {
   return { x: Math.cos(angle) * 170, y: Math.sin(angle) * 170, delay: (i % 6) * 0.05 };
 });
 
+/** The garden flower board or the storybook album, which share one contract. */
+function ThemedGallery({
+  variant,
+  ...props
+}: GardenGalleryProps & { variant: "garden" | "storybook" }) {
+  return variant === "garden" ? <GardenGallery {...props} /> : <StorybookGallery {...props} />;
+}
+
 /**
  * Second box ("Kotak Kenangan"). Opening it reveals the gallery: real engine
  * media when a cycle is revealed (or admin preview), else the honest
@@ -641,7 +658,7 @@ function MemoryBox({
   getMediaUrl: (id: string) => string;
 }) {
   const copy = useContext(ExperienceCopyContext);
-  const garden = copy.variant === "garden";
+  const variant = copy.variant;
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -663,8 +680,8 @@ function MemoryBox({
         active={opening}
         durationMs={reduce ? 400 : 1500}
         seed={0x4b454e41}
-        count={garden ? 90 : 120}
-        shape={garden ? "petal" : "spark"}
+        count={variant === "cosmic" ? 120 : 90}
+        shape={burstShape(variant)}
       />
 
       <div className="flex flex-col items-center gap-3 text-center">
@@ -695,8 +712,10 @@ function MemoryBox({
             transition={{ duration: reduce ? 0 : 0.5, ease: "easeOut" }}
             className="flex flex-col items-center gap-6"
           >
-            {garden ? (
+            {variant === "garden" ? (
               <FlowerBud opening={opening} reduce={Boolean(reduce)} />
+            ) : variant === "storybook" ? (
+              <StoryBook opening={opening} reduce={Boolean(reduce)} testId="story-album-book" />
             ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 900 }}>
               <motion.div
@@ -745,7 +764,7 @@ function MemoryBox({
               aria-label="Buka kotak kenangan dan lihat galeri"
               className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {opening ? (garden ? "Bermekaran…" : "Membuka…") : copy.memoryButton}
+              {opening ? copy.memoryBusy : copy.memoryButton}
             </button>
           </motion.div>
         ) : (
@@ -756,8 +775,9 @@ function MemoryBox({
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             className="flex w-full flex-col items-center"
           >
-            {garden ? (
-              <GardenGallery
+            {variant === "garden" || variant === "storybook" ? (
+              <ThemedGallery
+                variant={variant}
                 items={items.length > 0 ? items : [PLACEHOLDER_ITEM]}
                 isPlaceholder={(item) => item.id === PLACEHOLDER_ITEM.id}
                 caption={itemCaption}
@@ -851,7 +871,7 @@ export default function ExperienceScene({
       onKeyDown={handleKeyDown}
       className="relative mx-auto flex min-h-dvh w-full max-w-5xl flex-col items-center justify-center px-6 py-20 sm:px-10"
     >
-      {copy.variant === "garden" ? <GardenAmbient /> : <BirthdayAmbientEffects />}
+      <VariantAmbient variant={copy.variant} />
 
       {/* progress */}
       <div aria-hidden="true" className="absolute left-0 top-0 h-1 w-full bg-white/5">
