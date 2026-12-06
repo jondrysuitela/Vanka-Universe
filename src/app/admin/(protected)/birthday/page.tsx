@@ -734,6 +734,7 @@ export default function AdminBirthdayPage() {
             <BirthdayCountdown
               revealAt={birthdayPreview.revealAt}
               now={birthdayPreview.now}
+              age={birthdayPreview.age}
               onClose={() => setBirthdayPreview(null)}
               onOpenGift={() =>
                 setBirthdayPreview((preview) =>
