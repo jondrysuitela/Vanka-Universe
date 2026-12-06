@@ -89,9 +89,13 @@ describe("birthday theme registry", () => {
     expect(getThemeByAge(3)?.readiness).toBe("implemented");
   });
 
-  it("marks every age after 3 as not-yet-implemented (concept)", () => {
+  it("marks age 4 (sky) as implemented", () => {
+    expect(getThemeByAge(4)?.readiness).toBe("implemented");
+  });
+
+  it("marks every age after 4 as not-yet-implemented (concept)", () => {
     for (const theme of BIRTHDAY_THEMES) {
-      if (theme.age <= 3) continue;
+      if (theme.age <= 4) continue;
       expect(theme.readiness).toBe("concept");
     }
   });

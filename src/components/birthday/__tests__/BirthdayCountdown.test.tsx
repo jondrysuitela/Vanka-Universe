@@ -94,4 +94,17 @@ describe("BirthdayCountdown", () => {
     rerender(<BirthdayCountdown revealAt={revealAt} now={revealAt} onOpenGift={() => {}} age={3} />);
     expect(screen.getByText("A new chapter begins")).toBeTruthy();
   });
+
+  it("shows a sky cake with little clouds and four candles for the fourth birthday", () => {
+    const revealAt = Date.parse("2029-10-26T15:00:00.000Z");
+    const { container, rerender } = render(
+      <BirthdayCountdown revealAt={revealAt} now={revealAt - 5000} onOpenGift={() => {}} age={4} />,
+    );
+    expect(screen.getByText("The Sky Is My Playground")).toBeTruthy();
+    expect(screen.getByTestId("sky-cake-clouds")).toBeTruthy();
+    expect(container.querySelectorAll('path[fill="#ffd36e"]')).toHaveLength(4);
+
+    rerender(<BirthdayCountdown revealAt={revealAt} now={revealAt} onOpenGift={() => {}} age={4} />);
+    expect(screen.getByText("A new adventure takes off")).toBeTruthy();
+  });
 });

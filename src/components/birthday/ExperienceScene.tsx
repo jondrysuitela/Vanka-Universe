@@ -19,6 +19,9 @@ import GardenGallery, { type GardenGalleryProps } from "./garden/GardenGallery";
 import StoryBook from "./storybook/StoryBook";
 import StorybookGallery from "./storybook/StorybookGallery";
 import StoryFrameScene from "./storybook/StoryFrameScene";
+import CloudChest from "./sky/CloudChest";
+import SkyFrameScene from "./sky/SkyFrameScene";
+import SkyGallery from "./sky/SkyGallery";
 import VariantAmbient, { burstShape } from "./VariantAmbient";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
@@ -280,6 +283,8 @@ function FrameMedia({
         <GardenFrameScene />
       ) : copy.variant === "storybook" ? (
         <StoryFrameScene />
+      ) : copy.variant === "sky" ? (
+        <SkyFrameScene />
       ) : (
         <Stars count={16} />
       )}
@@ -376,7 +381,9 @@ function PhotoFrame({
       ? "rounded-[3rem_1rem_3rem_1rem] border-2 border-[color:var(--vu-accent)]/40 shadow-[0_0_40px_-12px_rgba(var(--vu-accent-rgb),0.6)]"
       : variant === "storybook"
         ? "rounded-[2.5rem_2.5rem_0.75rem_0.75rem] border-4 border-double border-[color:var(--vu-accent)]/55 shadow-[0_0_40px_-12px_rgba(var(--vu-accent-rgb),0.6)]"
-        : "rounded-3xl border border-[color:var(--vu-accent)]/25";
+        : variant === "sky"
+          ? "rounded-[3rem] border-2 border-[color:var(--vu-text)]/50 shadow-[0_0_50px_-14px_rgba(var(--vu-text-rgb),0.7)]"
+          : "rounded-3xl border border-[color:var(--vu-accent)]/25";
   return (
     <figure
       className={`relative w-full overflow-hidden ${unframed ? "" : frameShape} ${className ?? ""}`}
@@ -633,12 +640,14 @@ const MEMORY_PARTICLES = Array.from({ length: 16 }, (_, i) => {
   return { x: Math.cos(angle) * 170, y: Math.sin(angle) * 170, delay: (i % 6) * 0.05 };
 });
 
-/** The garden flower board or the storybook album, which share one contract. */
+/** The garden flower board, storybook album or cloud row, which share one contract. */
 function ThemedGallery({
   variant,
   ...props
-}: GardenGalleryProps & { variant: "garden" | "storybook" }) {
-  return variant === "garden" ? <GardenGallery {...props} /> : <StorybookGallery {...props} />;
+}: GardenGalleryProps & { variant: "garden" | "storybook" | "sky" }) {
+  if (variant === "garden") return <GardenGallery {...props} />;
+  if (variant === "sky") return <SkyGallery {...props} />;
+  return <StorybookGallery {...props} />;
 }
 
 /**
@@ -716,6 +725,8 @@ function MemoryBox({
               <FlowerBud opening={opening} reduce={Boolean(reduce)} />
             ) : variant === "storybook" ? (
               <StoryBook opening={opening} reduce={Boolean(reduce)} testId="story-album-book" />
+            ) : variant === "sky" ? (
+              <CloudChest opening={opening} reduce={Boolean(reduce)} />
             ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 900 }}>
               <motion.div
@@ -775,7 +786,7 @@ function MemoryBox({
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             className="flex w-full flex-col items-center"
           >
-            {variant === "garden" || variant === "storybook" ? (
+            {variant !== "cosmic" ? (
               <ThemedGallery
                 variant={variant}
                 items={items.length > 0 ? items : [PLACEHOLDER_ITEM]}

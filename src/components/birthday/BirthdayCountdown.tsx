@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { STAR_PATH } from "./storybook/StoryAmbient";
-import VariantAmbient from "./VariantAmbient";
+import VariantAmbient, { burstShape } from "./VariantAmbient";
+import { CloudShapes } from "./sky/Cloud";
 import GlitterBurst from "./GlitterBurst";
 import {
   BIRTHDAY_CELEBRATION_MS,
@@ -46,12 +47,14 @@ export default function BirthdayCountdown({
   const copy = experienceCopy(age);
   // Garden theme (age 2): a flower cake with two candles and petals instead of
   // fireworks. Storybook theme (age 3): a night-blue cake with gold stars and
-  // three candles. Every other age keeps the original cake.
+  // three candles. Sky theme (age 4): a sky-blue cake with little clouds and
+  // four candles. Every other age keeps the original cake.
   const variant = copy.variant;
   const garden = variant === "garden";
   const storybook = variant === "storybook";
-  const themed = garden || storybook;
-  const candles = garden ? [165, 195] : [151, 180, 209];
+  const sky = variant === "sky";
+  const themed = variant !== "cosmic";
+  const candles = garden ? [165, 195] : sky ? [138, 166, 194, 222] : [151, 180, 209];
   const haloTint = themed ? "rgba(var(--vu-accent-pale-rgb),0.12)" : "rgba(139,92,246,0.12)";
   const flashTint = themed ? "rgba(var(--vu-accent-rgb),0.28)" : "rgba(139,92,246,0.28)";
   const [celebrationReady, setCelebrationReady] = useState(false);
@@ -134,6 +137,17 @@ export default function BirthdayCountdown({
                     <stop offset="1" style={{ stopColor: "var(--vu-accent)" }} />
                   </linearGradient>
                 </>
+              ) : sky ? (
+                <>
+                  <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-secondary)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-primary)" }} />
+                  </linearGradient>
+                  <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-text)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-accent)" }} />
+                  </linearGradient>
+                </>
               ) : storybook ? (
                 <>
                   <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
@@ -199,6 +213,19 @@ export default function BirthdayCountdown({
                       />
                     ))}
                     <circle r="2.6" style={{ fill: "var(--vu-accent-cream)" }} />
+                  </g>
+                ))}
+              </g>
+            ) : sky ? (
+              <g data-testid="sky-cake-clouds">
+                {[
+                  [96, 186, 0.16],
+                  [144, 204, 0.12],
+                  [200, 202, 0.14],
+                  [242, 184, 0.16],
+                ].map(([x, y, scale]) => (
+                  <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
+                    <CloudShapes style={{ fill: "var(--vu-text)" }} />
                   </g>
                 ))}
               </g>
@@ -393,7 +420,7 @@ export default function BirthdayCountdown({
                   )}
                 </div>
               ))}
-            <GlitterBurst active durationMs={BIRTHDAY_CELEBRATION_MS} seed={0x27102026} count={150} shape={storybook ? "star" : "spark"} />
+            <GlitterBurst active durationMs={BIRTHDAY_CELEBRATION_MS} seed={0x27102026} count={150} shape={garden ? "spark" : burstShape(variant)} />
             <motion.div
               key="midnight-celebration-title"
               initial={reduce ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.9 }}

@@ -305,14 +305,17 @@ export function formatBirthdayDateEn(age: number): string {
  * Scene set of an edition. "cosmic" is the original gift-box / envelope /
  * memory-box experience; "garden" (age 2, "Little Garden of Wonders") opens a
  * seed, a leaf and a flower bud instead; "storybook" (age 3, "Once Upon a
- * Little Star") opens a storybook, a story page and a fairy-tale album. Every
- * age without its own scenes uses "cosmic" with its own colours and copy.
+ * Little Star") opens a storybook, a story page and a fairy-tale album; "sky"
+ * (age 4, "The Sky Is My Playground") jumps onto a cloud, catches a paper
+ * plane and parts a cloud of memories. Every age without its own scenes uses
+ * "cosmic" with its own colours and copy.
  */
-export type ExperienceVariant = "cosmic" | "garden" | "storybook";
+export type ExperienceVariant = "cosmic" | "garden" | "storybook" | "sky";
 
 const VARIANT_BY_AGE: Partial<Record<number, ExperienceVariant>> = {
   2: "garden",
   3: "storybook",
+  4: "sky",
 };
 
 export function experienceVariant(age: number): ExperienceVariant {
@@ -377,6 +380,19 @@ const VARIANT_COPY: Record<ExperienceVariant, VariantCopy> = {
     memoryBusy: "Membalik halaman…",
     closingLabel: "A Story of Love",
     countdownBadge: "A new chapter begins",
+  },
+  sky: {
+    introPrompt: "Awan pertama sudah menunggu untuk dilompati…",
+    introButton: "Lompat ke Awan",
+    introBusy: "Melompat…",
+    introAction: "Lompat ke awan",
+    letterButton: "Tangkap Surat",
+    memoryLabel: "Awan Kenangan",
+    memoryPrompt: "Tiup awan ini agar kenangan melayang keluar.",
+    memoryButton: "Tiup Awan",
+    memoryBusy: "Melayang…",
+    closingLabel: "A Sky Full of Love",
+    countdownBadge: "A new adventure takes off",
   },
 };
 

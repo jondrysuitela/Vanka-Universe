@@ -91,9 +91,10 @@ export default function GlitterBurst({
   count?: number;
   /**
    * "spark" (round glitter), "petal" (spinning flower petals, garden theme) or
-   * "star" (small spinning stars, storybook theme).
+   * "star" (small spinning stars, storybook theme) or "puff" (soft little
+   * clouds drifting upward, sky theme).
    */
-  shape?: "spark" | "petal" | "star";
+  shape?: "spark" | "petal" | "star" | "puff";
 }) {
   const reduce = useReducedMotion();
   const sparks = useMemo(() => buildSparks(seed, count), [seed, count]);
@@ -184,6 +185,38 @@ export default function GlitterBurst({
                       opacity: [0, 1, 0.9, 0],
                       scale: [0.4, 1.1, 1, 0.7],
                       rotate: [0, spin * 0.4, spin, spin * 1.3],
+                    }}
+                    transition={{
+                      duration: Math.min(spark.duration * 1.2, seconds),
+                      delay: spark.delay,
+                      ease: "easeOut",
+                      times: [0, 0.25, 0.65, 1],
+                    }}
+                  />
+                );
+              }
+              if (shape === "puff") {
+                // Soft cloud puffs that float up a little as they spread.
+                const puffSize = spark.size * 7;
+                return (
+                  <motion.span
+                    key={index}
+                    data-testid="burst-puff"
+                    className="absolute left-1/2 top-1/2 rounded-full"
+                    style={{
+                      width: puffSize,
+                      height: puffSize * 0.7,
+                      marginLeft: -puffSize / 2,
+                      marginTop: -puffSize * 0.35,
+                      backgroundImage:
+                        "radial-gradient(ellipse at 45% 40%, rgba(var(--vu-text-rgb),0.95) 0%, rgba(var(--vu-text-rgb),0.6) 45%, rgba(var(--vu-text-rgb),0) 72%)",
+                    }}
+                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
+                    animate={{
+                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
+                      y: [`0vmax`, `${y * 0.35 - 4}vmax`, `${y - 8}vmax`, `${y + spark.drift - 14}vmax`],
+                      opacity: [0, 0.95, 0.8, 0],
+                      scale: [0.3, 1.1, 1.3, 1.5],
                     }}
                     transition={{
                       duration: Math.min(spark.duration * 1.2, seconds),

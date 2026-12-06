@@ -7,6 +7,8 @@ import GlitterBurst from "./GlitterBurst";
 import LeafEnvelope from "./garden/LeafEnvelope";
 import StoryBook from "./storybook/StoryBook";
 import { STAR_PATH } from "./storybook/StoryAmbient";
+import PaperPlane from "./sky/PaperPlane";
+import { CloudShapes } from "./sky/Cloud";
 import { burstShape } from "./VariantAmbient";
 import { variantCopy, type ExperienceVariant } from "@/lib/birthday/experience-theme";
 
@@ -347,6 +349,7 @@ export default function LetterScene({
 }: LetterSceneProps) {
   const garden = variant === "garden";
   const storybook = variant === "storybook";
+  const sky = variant === "sky";
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -430,6 +433,8 @@ export default function LetterScene({
               <LeafEnvelope opening={opening} reduce={Boolean(reduce)} />
             ) : storybook ? (
               <StoryBook opening={opening} reduce={Boolean(reduce)} testId="story-letter-book" />
+            ) : sky ? (
+              <PaperPlane opening={opening} reduce={Boolean(reduce)} />
             ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 800 }}>
               <div className="absolute inset-0 rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-envelope-top)] to-[color:var(--vu-surface)] shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]" />
@@ -471,12 +476,14 @@ export default function LetterScene({
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             data-letter-variant={variant}
-            className={`relative w-full max-w-2xl overflow-hidden bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
+            className={`relative w-full max-w-2xl bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
               garden
-                ? "rounded-[3rem_0.9rem_3rem_0.9rem] border border-[color:var(--vu-accent)]/25"
+                ? "overflow-hidden rounded-[3rem_0.9rem_3rem_0.9rem] border border-[color:var(--vu-accent)]/25"
                 : storybook
-                  ? "rounded-[2rem_2rem_0.6rem_0.6rem] border-4 border-double border-[color:var(--vu-accent)]/45"
-                  : "rounded-3xl border border-[color:var(--vu-accent)]/25"
+                  ? "overflow-hidden rounded-[2rem_2rem_0.6rem_0.6rem] border-4 border-double border-[color:var(--vu-accent)]/45"
+                  : sky
+                    ? "mt-10 rounded-[2.5rem] border border-[color:var(--vu-text)]/35"
+                    : "overflow-hidden rounded-3xl border border-[color:var(--vu-accent)]/25"
             }`}
           >
             {garden && (
@@ -494,6 +501,18 @@ export default function LetterScene({
                     <path d={`M${x} ${300 - x * 0.75} q -10 -30 -40 -60`} />
                   </g>
                 ))}
+              </svg>
+            )}
+            {sky && (
+              // The letter sits on a cloud: puffy bumps along the top edge.
+              <svg
+                aria-hidden="true"
+                data-testid="sky-letter-cloud"
+                viewBox="0 0 200 120"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-x-6 -top-10 h-16 w-[calc(100%-3rem)] opacity-90"
+              >
+                <CloudShapes style={{ fill: "var(--vu-surface)" }} />
               </svg>
             )}
             {storybook && (

@@ -8,6 +8,7 @@ import ExperienceScene, { LETTER_SCENE_INDEX, SCENE_COUNT } from "./ExperienceSc
 import GiftBoxIntro from "./GiftBoxIntro";
 import SeedIntro from "./garden/SeedIntro";
 import BookIntro from "./storybook/BookIntro";
+import CloudIntro from "./sky/CloudIntro";
 import {
   DEFAULT_LETTER_DRAFT,
   EMPTY_LETTER_DRAFT,
@@ -294,6 +295,12 @@ export default function BirthdayExperiencePlayer({
         ) : (
           experienceVariant(themeAge) === "garden" ? (
             <SeedIntro
+              age={themeAge}
+              onOpen={() => setRevealed(true)}
+              onReveal={() => setMusicStarted(true)}
+            />
+          ) : experienceVariant(themeAge) === "sky" ? (
+            <CloudIntro
               age={themeAge}
               onOpen={() => setRevealed(true)}
               onReveal={() => setMusicStarted(true)}

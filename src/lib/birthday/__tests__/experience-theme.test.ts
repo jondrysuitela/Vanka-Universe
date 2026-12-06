@@ -105,11 +105,12 @@ describe("experience copy", () => {
 });
 
 describe("experience variant", () => {
-  it("uses the garden scenes for age 2 and the storybook scenes for age 3", () => {
+  it("uses the garden, storybook and sky scenes for ages 2, 3 and 4", () => {
     expect(experienceVariant(2)).toBe("garden");
     expect(experienceVariant(3)).toBe("storybook");
+    expect(experienceVariant(4)).toBe("sky");
     for (const theme of BIRTHDAY_THEMES) {
-      if (theme.age > 3 || theme.age === 1) expect(experienceVariant(theme.age)).toBe("cosmic");
+      if (theme.age > 4 || theme.age === 1) expect(experienceVariant(theme.age)).toBe("cosmic");
     }
   });
 
@@ -150,6 +151,19 @@ describe("experience variant", () => {
     expect(copy.memoryButton).toBe("Buka Album");
     expect(copy.closingLabel).toBe("A Story of Love");
     expect(copy.countdownBadge).toBe("A new chapter begins");
+  });
+
+  it("uses sky wording for age 4", () => {
+    const copy = experienceCopy(4);
+    expect(copy.variant).toBe("sky");
+    expect(copy.title).toBe("The Sky Is My Playground");
+    expect(copy.introButton).toBe("Lompat ke Awan");
+    expect(copy.introAriaLabel).toBe("Lompat ke awan dan mulai cerita ulang tahun keempat Vanka");
+    expect(copy.letterButton).toBe("Tangkap Surat");
+    expect(copy.memoryLabel).toBe("Awan Kenangan");
+    expect(copy.memoryButton).toBe("Tiup Awan");
+    expect(copy.closingLabel).toBe("A Sky Full of Love");
+    expect(copy.countdownBadge).toBe("A new adventure takes off");
   });
 });
 

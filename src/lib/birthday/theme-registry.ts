@@ -228,8 +228,9 @@ export const BIRTHDAY_THEMES: readonly BirthdayTheme[] = [
     opening: "Melompat ke awan pertama yang menampilkan judul.",
     letter: "Surat ditulis di atas awan dengan amplop kertas ringan.",
     gallery: "Galeri sebagai deretan awan foto.",
-    readiness: "concept",
-    readinessNote: "Metadata/desain saja. Belum ada pengalaman usia 4 yang dibangun.",
+    readiness: "implemented",
+    readinessNote:
+      "Pengalaman ulang tahun keempat sudah dibangun: melompat ke awan pertama → pembuka (thumbnail) → surat dari pesawat kertas di atas awan → awan kenangan yang terbelah menjadi deretan awan foto. Latar langit dengan awan kapas yang melayang dan burung kecil.",
   },
   {
     id: "vanka-birthday-05",
