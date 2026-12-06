@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/ui/ToastProvider";
@@ -27,6 +26,7 @@ import {
   setIntro,
   splitMedia,
   unusedArchiveMedia,
+  archiveMediaOnly,
   autoAddArchiveMedia,
   galleryMediaIds,
   readSeenMedia,
@@ -577,7 +577,8 @@ export default function AdminArchiveGallery() {
     if (canSave && dirty) schedule();
   }, [gallery, baseline, canSave, dirty, schedule]);
 
-  const { videos, images } = splitMedia(mediaState.files);
+  // The pickers offer only private archive uploads, never birthday or music media.
+  const { videos, images } = splitMedia(archiveMediaOnly(mediaState.files));
   const unusedArchive = unusedArchiveMedia(gallery, mediaState.files);
   const introMedia = gallery.introMediaId
     ? mediaState.files.find((f) => f.id === gallery.introMediaId) ?? null
@@ -867,12 +868,8 @@ export default function AdminArchiveGallery() {
 
         {videos.length === 0 ? (
           <p className="text-xs text-[#fdf3d8]/60">
-            Belum ada video tersimpan. Unggah video MP4 lewat tombol{" "}
-            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini, atau lewat{" "}
-            <Link href="/admin/media" className="underline hover:text-[#f6d77a]">
-              Pustaka Media
-            </Link>
-            .
+            Belum ada video arsip tersimpan. Unggah video MP4 lewat tombol{" "}
+            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini.
           </p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -903,7 +900,7 @@ export default function AdminArchiveGallery() {
         <h3 className="font-display text-lg text-[#fdf3d8]">Tambah Video Kenangan</h3>
         {videos.length === 0 ? (
           <p className="text-sm text-[#fdf3d8]/70">
-            Belum ada video di server. Unggah video MP4 untuk menambahkannya ke galeri.
+            Belum ada video arsip di server. Unggah video MP4 untuk menambahkannya ke galeri.
           </p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
@@ -944,12 +941,8 @@ export default function AdminArchiveGallery() {
         <h3 className="font-display text-lg text-[#fdf3d8]">Tambah Foto ke Galeri</h3>
         {images.length === 0 ? (
           <p className="text-xs text-[#fdf3d8]/60">
-            Belum ada foto tersimpan. Unggah foto lewat tombol{" "}
-            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini, atau lewat{" "}
-            <Link href="/admin/media" className="underline hover:text-[#f6d77a]">
-              Pustaka Media
-            </Link>
-            .
+            Belum ada foto arsip tersimpan. Unggah foto lewat tombol{" "}
+            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini.
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">

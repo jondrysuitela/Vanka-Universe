@@ -110,4 +110,11 @@ describe("AdminArchiveGallery", () => {
     expect(second.puts[0].photos.map((item) => item.mediaId)).toEqual([PHOTO]);
     expect(second.puts[0].videos.map((item) => item.mediaId)).toEqual([VIDEO]);
   });
+
+  it("offers only private archive uploads in the pickers, never birthday media", async () => {
+    mockServer();
+    renderGallery();
+    expect((await screen.findAllByAltText("pantai.jpg")).length).toBeGreaterThan(0);
+    expect(screen.queryByAltText("ultah.jpg")).toBeNull();
+  });
 });

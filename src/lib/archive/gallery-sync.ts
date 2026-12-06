@@ -171,6 +171,14 @@ export function splitMedia(files: MediaFile[]): { videos: MediaFile[]; images: M
 /* Pure editor operations (never mutate the input)                         */
 /* ----------------------------------------------------------------------- */
 
+/**
+ * Files uploaded to the private archive. The archive editor offers only these,
+ * never birthday or music media from the shared library.
+ */
+export function archiveMediaOnly(files: MediaFile[]): MediaFile[] {
+  return files.filter((file) => file.collection === "archive");
+}
+
 /** True when a media id is already used as the intro or a gallery item. */
 export function isMediaUsed(state: GalleryState, mediaId: string): boolean {
   return (

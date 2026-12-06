@@ -175,7 +175,11 @@ export default function AdminMediaPage() {
     fetch("/api/media")
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((body: { data?: SavedMedia[] }) => {
-        if (active && Array.isArray(body.data)) setSaved(body.data);
+        // Private archive uploads are managed on Admin → Arsip only; the
+        // library shows the birthday and music media.
+        if (active && Array.isArray(body.data)) {
+          setSaved(body.data.filter((item) => item.collection !== "archive"));
+        }
       })
       .catch(() => {
         if (active) setListError("Masuk sebagai admin untuk melihat media tersimpan.");
@@ -562,6 +566,9 @@ export default function AdminMediaPage() {
         <h2 className="text-xl font-display tracking-wider text-[#fdf3d8]">
           Media Tersimpan
         </h2>
+        <p className="text-xs text-[#fdf3d8]/60">
+          Media arsip private tidak tampil di sini; kelola di halaman Arsip Privat.
+        </p>
         {listError ? (
           <p className="rounded-2xl border border-white/10 bg-[#0b1226]/70 px-6 py-4 text-sm text-[#fdf3d8]/70 backdrop-blur-xl">
             {listError}
