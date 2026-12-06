@@ -301,7 +301,21 @@ export function formatBirthdayDateEn(age: number): string {
   return `${BIRTH_DATE.day} ${MONTHS_EN[BIRTH_DATE.month - 1]} ${birthdayYear(age)}`;
 }
 
+/**
+ * Scene set of an edition. "cosmic" is the original gift-box / envelope /
+ * memory-box experience; "garden" (age 2, "Little Garden of Wonders") opens a
+ * seed, a leaf and a flower bud instead. Every age without its own scenes uses
+ * "cosmic" with its own colours and copy.
+ */
+export type ExperienceVariant = "cosmic" | "garden";
+
+export function experienceVariant(age: number): ExperienceVariant {
+  return age === 2 ? "garden" : "cosmic";
+}
+
 export interface ExperienceCopy {
+  /** Which scene set to render. */
+  variant: ExperienceVariant;
   /** Theme title, e.g. "Vanka's First Universe". */
   title: string;
   /** Badge above the title, e.g. "First Orbit · 27 October 2026". */
@@ -314,6 +328,22 @@ export interface ExperienceCopy {
   tagline: string;
   /** Countdown celebration line (Indonesian). */
   celebrationLine: string;
+  /** Line under the title on the opening (gift box / seed) screen. */
+  introPrompt: string;
+  /** Opening button. */
+  introButton: string;
+  /** Opening button's accessible label. */
+  introAriaLabel: string;
+  /** Letter "open" button. */
+  letterButton: string;
+  /** Memory scene label, e.g. "Kotak Kenangan". */
+  memoryLabel: string;
+  /** Memory scene hint before it is opened. */
+  memoryPrompt: string;
+  /** Memory scene "open" button. */
+  memoryButton: string;
+  /** Closing scene label, e.g. "A Universe of Love". */
+  closingLabel: string;
   /** e.g. "first-year" (English, lower case, hyphenated). */
   yearAdjective: string;
   /** e.g. "first year" (English, lower case). */
@@ -329,7 +359,24 @@ export function experienceCopy(age: number): ExperienceCopy {
   const en = ordinalEn(age);
   const lower = en.toLowerCase();
   const id = ordinalId(age);
+  const variant = experienceVariant(age);
+  const garden = variant === "garden";
   return {
+    variant,
+    introPrompt: garden
+      ? "Sebutir benih kecil menunggu sentuhanmu…"
+      : "Something magical is waiting for you…",
+    introButton: garden ? "Sentuh Benih" : "Buka Hadiah",
+    introAriaLabel: garden
+      ? `Sentuh benih dan mulai cerita ulang tahun ${id} Vanka`
+      : `Buka hadiah dan mulai cerita ulang tahun ${id} Vanka`,
+    letterButton: garden ? "Buka Daun" : "Buka Surat",
+    memoryLabel: garden ? "Taman Kenangan" : "Kotak Kenangan",
+    memoryPrompt: garden
+      ? "Sentuh kuncup ini agar kenangan bermekaran."
+      : "Buka kotak ini untuk melihat galeri kenangan.",
+    memoryButton: garden ? "Mekarkan Bunga" : "Buka Kenangan",
+    closingLabel: garden ? "A Garden of Love" : "A Universe of Love",
     title: theme?.title ?? `Vanka's ${en} Universe`,
     orbitLine: `${en} Orbit · ${formatBirthdayDateEn(age)}`,
     happyBirthday: `Happy ${en} Birthday, Vanka`,

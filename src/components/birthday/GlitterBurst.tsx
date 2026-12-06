@@ -66,17 +66,27 @@ const TONE_COLOR: Record<Spark["tone"], string> = {
   white: "#f4f7ff",
 };
 
+/** Petal colours: blossom, pale blossom and young leaf. */
+const PETAL_COLOR: Record<Spark["tone"], string> = {
+  gold: "var(--vu-accent)",
+  warm: "var(--vu-accent-pale)",
+  white: "var(--vu-box-top)",
+};
+
 export default function GlitterBurst({
   active,
   /** Matches the reveal animation of the caller (box ~1.5s, letter ~1.1s). */
   durationMs = 1600,
   seed = 0x56414e4b,
   count = 110,
+  shape = "spark",
 }: {
   active: boolean;
   durationMs?: number;
   seed?: number;
   count?: number;
+  /** "spark" (round glitter) or "petal" (spinning flower petals, garden theme). */
+  shape?: "spark" | "petal";
 }) {
   const reduce = useReducedMotion();
   const sparks = useMemo(() => buildSparks(seed, count), [seed, count]);
@@ -139,6 +149,44 @@ export default function GlitterBurst({
             sparks.map((spark, index) => {
               const x = Math.cos(spark.angle) * spark.distance;
               const y = Math.sin(spark.angle) * spark.distance;
+              if (shape === "petal") {
+                // Derived from the drift (not a new PRNG draw), so adding petals
+                // never changes the spark field of the other themes.
+                const spin = spark.drift * 16;
+                const width = spark.size * 2.2;
+                const height = spark.size * 3.4;
+                return (
+                  <motion.span
+                    key={index}
+                    data-testid="burst-petal"
+                    className="absolute left-1/2 top-1/2"
+                    style={{
+                      width,
+                      height,
+                      marginLeft: -width / 2,
+                      marginTop: -height / 2,
+                      borderRadius: "80% 0 80% 0",
+                      backgroundColor: PETAL_COLOR[spark.tone],
+                      opacity: 0.9,
+                    }}
+                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.4, rotate: 0 }}
+                    animate={{
+                      x: [`0vmax`, `${x * 0.35}vmax`, `${x}vmax`, `${x + spark.drift}vmax`],
+                      // Petals drift down a little as they fly out.
+                      y: [`0vmax`, `${y * 0.35}vmax`, `${y + 6}vmax`, `${y + spark.drift + 14}vmax`],
+                      opacity: [0, 1, 0.9, 0],
+                      scale: [0.4, 1.1, 1, 0.7],
+                      rotate: [0, spin * 0.4, spin, spin * 1.3],
+                    }}
+                    transition={{
+                      duration: Math.min(spark.duration * 1.2, seconds),
+                      delay: spark.delay,
+                      ease: "easeOut",
+                      times: [0, 0.25, 0.65, 1],
+                    }}
+                  />
+                );
+              }
               return (
                 <motion.span
                   key={index}

@@ -15,6 +15,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
 import GlitterBurst from "./GlitterBurst";
+import FlowerBud from "./garden/FlowerBud";
+import GardenAmbient from "./garden/GardenAmbient";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import { mediaUrlFor } from "@/lib/birthday/experience-media";
@@ -585,6 +587,7 @@ function MemoryBox({
   getMediaUrl: (id: string) => string;
 }) {
   const copy = useContext(ExperienceCopyContext);
+  const garden = copy.variant === "garden";
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -602,18 +605,24 @@ function MemoryBox({
     <div className="flex w-full flex-col items-center gap-8">
       {/* Full-screen glitter while the memory box opens, matching the gift box
           and the letter envelope. */}
-      <GlitterBurst active={opening} durationMs={reduce ? 400 : 1500} seed={0x4b454e41} count={120} />
+      <GlitterBurst
+        active={opening}
+        durationMs={reduce ? 400 : 1500}
+        seed={0x4b454e41}
+        count={garden ? 90 : 120}
+        shape={garden ? "petal" : "spark"}
+      />
 
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
-          Kotak Kenangan
+          {copy.memoryLabel}
         </span>
         <h2 className="text-shadow-lg font-display text-2xl leading-snug text-[color:var(--vu-accent-soft)] sm:text-4xl">
           {opened ? "Little Moments" : "Satu kenangan lagi menanti"}
         </h2>
         {!opened ? (
           <p className="max-w-md font-serif text-base italic text-white/75">
-            Buka kotak ini untuk melihat galeri kenangan.
+            {copy.memoryPrompt}
           </p>
         ) : (
           <p className="max-w-2xl font-serif text-base leading-relaxed text-white/70 sm:text-lg">
@@ -632,6 +641,9 @@ function MemoryBox({
             transition={{ duration: reduce ? 0 : 0.5, ease: "easeOut" }}
             className="flex flex-col items-center gap-6"
           >
+            {garden ? (
+              <FlowerBud opening={opening} reduce={Boolean(reduce)} />
+            ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 900 }}>
               <motion.div
                 className="pointer-events-none absolute left-1/2 top-[35%] h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-[400px] sm:w-[400px]"
@@ -670,6 +682,7 @@ function MemoryBox({
                 </div>
               </motion.div>
             </div>
+            )}
 
             <button
               type="button"
@@ -678,7 +691,7 @@ function MemoryBox({
               aria-label="Buka kotak kenangan dan lihat galeri"
               className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {opening ? "Membuka…" : "Buka Kenangan"}
+              {opening ? (garden ? "Bermekaran…" : "Membuka…") : copy.memoryButton}
             </button>
           </motion.div>
         ) : (
@@ -762,7 +775,7 @@ export default function ExperienceScene({
       onKeyDown={handleKeyDown}
       className="relative mx-auto flex min-h-dvh w-full max-w-5xl flex-col items-center justify-center px-6 py-20 sm:px-10"
     >
-      <BirthdayAmbientEffects />
+      {copy.variant === "garden" ? <GardenAmbient /> : <BirthdayAmbientEffects />}
 
       {/* progress */}
       <div aria-hidden="true" className="absolute left-0 top-0 h-1 w-full bg-white/5">
@@ -808,7 +821,12 @@ export default function ExperienceScene({
 
           {active === 1 && (
             <motion.div key="scene-1" {...fade} transition={{ duration: 0.9, ease: "easeOut" }} className="flex w-full flex-col items-center gap-8 text-center">
-              <LetterScene draft={letterDraft} preview={letterPreview} onFinish={onNext} />
+              <LetterScene
+                draft={letterDraft}
+                preview={letterPreview}
+                onFinish={onNext}
+                variant={copy.variant}
+              />
             </motion.div>
           )}
 
@@ -826,7 +844,7 @@ export default function ExperienceScene({
           {active === 3 && (
             <motion.div key="scene-3" {...fade} transition={{ duration: 0.9, ease: "easeOut" }} className="flex w-full flex-col items-center gap-8 text-center">
               <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
-                A Universe of Love
+                {copy.closingLabel}
               </span>
               <h2 className="text-shadow-lg font-display text-3xl text-[color:var(--vu-accent-soft)] sm:text-5xl">
                 {copy.happyBirthday}

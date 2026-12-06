@@ -8,6 +8,7 @@ import {
   experienceCopy,
   experienceThemeVars,
   experienceTones,
+  experienceVariant,
   formatBirthdayDateEn,
   mixHex,
   ordinalEn,
@@ -100,6 +101,37 @@ describe("experience copy", () => {
     for (const theme of BIRTHDAY_THEMES) {
       expect(experienceCopy(theme.age).title).toBe(theme.title);
     }
+  });
+});
+
+describe("experience variant", () => {
+  it("uses the garden scenes for age 2 only", () => {
+    expect(experienceVariant(2)).toBe("garden");
+    for (const theme of BIRTHDAY_THEMES) {
+      if (theme.age !== 2) expect(experienceVariant(theme.age)).toBe("cosmic");
+    }
+  });
+
+  it("keeps the original cosmic wording for age 1", () => {
+    const copy = experienceCopy(1);
+    expect(copy.variant).toBe("cosmic");
+    expect(copy.introButton).toBe("Buka Hadiah");
+    expect(copy.introPrompt).toBe("Something magical is waiting for you…");
+    expect(copy.letterButton).toBe("Buka Surat");
+    expect(copy.memoryLabel).toBe("Kotak Kenangan");
+    expect(copy.memoryPrompt).toBe("Buka kotak ini untuk melihat galeri kenangan.");
+    expect(copy.memoryButton).toBe("Buka Kenangan");
+    expect(copy.closingLabel).toBe("A Universe of Love");
+  });
+
+  it("uses garden wording for age 2", () => {
+    const copy = experienceCopy(2);
+    expect(copy.variant).toBe("garden");
+    expect(copy.introButton).toBe("Sentuh Benih");
+    expect(copy.letterButton).toBe("Buka Daun");
+    expect(copy.memoryLabel).toBe("Taman Kenangan");
+    expect(copy.memoryButton).toBe("Mekarkan Bunga");
+    expect(copy.closingLabel).toBe("A Garden of Love");
   });
 });
 

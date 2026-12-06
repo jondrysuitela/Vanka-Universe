@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import GlitterBurst from "./GlitterBurst";
+import LeafEnvelope from "./garden/LeafEnvelope";
+import type { ExperienceVariant } from "@/lib/birthday/experience-theme";
 
 /**
  * Letter from Ayah — data model + cinematic multi-section reader.
@@ -330,9 +332,17 @@ interface LetterSceneProps {
   preview?: boolean;
   /** Called when the reader reaches the last section and continues. */
   onFinish?: () => void;
+  /** Scene set: "garden" opens a leaf instead of an envelope. */
+  variant?: ExperienceVariant;
 }
 
-export default function LetterScene({ draft, preview = false, onFinish }: LetterSceneProps) {
+export default function LetterScene({
+  draft,
+  preview = false,
+  onFinish,
+  variant = "cosmic",
+}: LetterSceneProps) {
+  const garden = variant === "garden";
   const reduce = useReducedMotion();
   const openingRef = useRef(false);
   const [opening, setOpening] = useState(false);
@@ -384,7 +394,13 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
         Full-screen glitter while the envelope opens — the same transition as the
         gift box, so the two openings feel like one language.
       */}
-      <GlitterBurst active={opening} durationMs={reduce ? 350 : 1100} seed={0x4c455454} count={110} />
+      <GlitterBurst
+        active={opening}
+        durationMs={reduce ? 350 : 1100}
+        seed={0x4c455454}
+        count={garden ? 80 : 110}
+        shape={garden ? "petal" : "spark"}
+      />
 
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[color:var(--vu-accent)]">
@@ -406,6 +422,9 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
             transition={{ duration: reduce ? 0 : 0.5, ease: "easeOut" }}
             className="flex flex-col items-center gap-6"
           >
+            {garden ? (
+              <LeafEnvelope opening={opening} reduce={Boolean(reduce)} />
+            ) : (
             <div aria-hidden="true" className="relative h-40 w-64 sm:h-48 sm:w-80" style={{ perspective: 800 }}>
               <div className="absolute inset-0 rounded-lg border border-[color:var(--vu-accent)]/40 bg-gradient-to-b from-[color:var(--vu-envelope-top)] to-[color:var(--vu-surface)] shadow-[0_24px_50px_-24px_rgba(0,0,0,0.9)]" />
               <motion.div
@@ -427,6 +446,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
                 />
               </motion.div>
             </div>
+            )}
 
             <button
               type="button"
@@ -435,7 +455,7 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
               aria-label="Buka surat ulang tahun dari Ayah"
               className="inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[color:var(--vu-accent-pale)] to-[color:var(--vu-accent-warm)] px-9 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--vu-on-accent)] shadow-[0_14px_45px_-15px_rgba(var(--vu-accent-rgb),0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--vu-accent-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {opening ? "Membuka…" : "Buka Surat"}
+              {opening ? "Membuka…" : garden ? "Buka Daun" : "Buka Surat"}
             </button>
           </motion.div>
         ) : (
@@ -444,8 +464,28 @@ export default function LetterScene({ draft, preview = false, onFinish }: Letter
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
-            className="w-full max-w-2xl rounded-3xl border border-[color:var(--vu-accent)]/25 bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10"
+            data-letter-variant={variant}
+            className={`relative w-full max-w-2xl overflow-hidden border border-[color:var(--vu-accent)]/25 bg-[color:var(--vu-surface)]/80 p-6 text-left shadow-[0_30px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-10 ${
+              garden ? "rounded-[3rem_0.9rem_3rem_0.9rem]" : "rounded-3xl"
+            }`}
           >
+            {garden && (
+              // Leaf veins behind the letter text.
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 400 300"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-[0.06]"
+              >
+                <path d="M0 300 L400 0" style={{ stroke: "var(--vu-accent-cream)" }} strokeWidth="3" />
+                {[60, 140, 220, 300].map((x) => (
+                  <g key={x} style={{ stroke: "var(--vu-accent-cream)" }} strokeWidth="1.5" fill="none">
+                    <path d={`M${x} ${300 - x * 0.75} q 30 10 60 40`} />
+                    <path d={`M${x} ${300 - x * 0.75} q -10 -30 -40 -60`} />
+                  </g>
+                ))}
+              </svg>
+            )}
             <div className="mb-5 flex items-center justify-between gap-4">
               <span className="font-sans text-[0.65rem] uppercase tracking-[0.3em] text-[color:var(--vu-accent)]">
                 Bagian {safeIndex + 1} dari {total}

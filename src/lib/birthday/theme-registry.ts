@@ -11,8 +11,9 @@
  *   This registry is a STATIC in-code catalog. There is no edition/theme table
  *   in the database yet, so nothing here is persisted on the server. Enough to
  *   plan and to build each theme separately later — not a finished visual
- *   experience. Only age 1 has a built experience today; every other entry is
- *   `readiness: "concept"`.
+ *   experience. Ages 1 and 2 have a built experience today; every other entry
+ *   is `readiness: "concept"` (it still gets its own colours and copy, see
+ *   `experience-theme.ts`, but shares the age-1 scenes).
  *
  * Identity: every theme has a stable `id`, `slug`, and `age`. Changing a future
  * theme must never change a past one.
@@ -175,8 +176,9 @@ export const BIRTHDAY_THEMES: readonly BirthdayTheme[] = [
     opening: "Benih kecil yang tumbuh menjadi taman saat disentuh.",
     letter: "Surat ditulis di daun besar yang perlahan terbuka.",
     gallery: "Galeri berbentuk papan bunga tempat setiap kenangan menjadi sekuntum bunga.",
-    readiness: "concept",
-    readinessNote: "Metadata/desain saja. Belum ada pengalaman usia 2 yang dibangun.",
+    readiness: "implemented",
+    readinessNote:
+      "Pengalaman ulang tahun kedua sudah dibangun: benih yang tumbuh menjadi bunga → pembuka (thumbnail) → surat di atas daun → kuncup bunga yang mekar menjadi galeri. Latar taman dengan serbuk sari dan kelopak yang melayang.",
   },
   {
     id: "vanka-birthday-03",

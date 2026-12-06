@@ -6,6 +6,7 @@ import Link from "next/link";
 import ExperienceMusic from "./ExperienceMusic";
 import ExperienceScene, { LETTER_SCENE_INDEX, SCENE_COUNT } from "./ExperienceScene";
 import GiftBoxIntro from "./GiftBoxIntro";
+import SeedIntro from "./garden/SeedIntro";
 import {
   DEFAULT_LETTER_DRAFT,
   EMPTY_LETTER_DRAFT,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/birthday/gallery/client-sync";
 import { loadPublicExperience } from "@/lib/birthday/public-experience";
 import { latestRevealedCycle } from "@/lib/birthday/cycle";
-import { experienceThemeStyle } from "@/lib/birthday/experience-theme";
+import { experienceThemeStyle, experienceVariant } from "@/lib/birthday/experience-theme";
 import { FIRST_THEME_AGE, birthdayYear } from "@/lib/birthday/theme-registry";
 
 /**
@@ -290,11 +291,19 @@ export default function BirthdayExperiencePlayer({
             age={themeAge}
           />
         ) : (
-          <GiftBoxIntro
-            age={themeAge}
-            onOpen={() => setRevealed(true)}
-            onReveal={() => setMusicStarted(true)}
-          />
+          experienceVariant(themeAge) === "garden" ? (
+            <SeedIntro
+              age={themeAge}
+              onOpen={() => setRevealed(true)}
+              onReveal={() => setMusicStarted(true)}
+            />
+          ) : (
+            <GiftBoxIntro
+              age={themeAge}
+              onOpen={() => setRevealed(true)}
+              onReveal={() => setMusicStarted(true)}
+            />
+          )
         ))}
     </div>
   );
