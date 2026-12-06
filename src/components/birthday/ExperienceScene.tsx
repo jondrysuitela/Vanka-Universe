@@ -16,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
 import GlitterBurst from "./GlitterBurst";
 import FlowerBud from "./garden/FlowerBud";
+import GardenGallery from "./garden/GardenGallery";
 import GardenAmbient from "./garden/GardenAmbient";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
@@ -267,13 +268,14 @@ function FrameMedia({
       </div>
     );
   }
+  const garden = copy.variant === "garden";
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" data-placeholder-variant={copy.variant}>
       <div className="cosmos-sky absolute inset-0" />
       <div className="cosmos-aurora-a absolute -left-1/4 top-0 h-[70%] w-[70%]" />
       <div className="cosmos-aurora-c absolute -right-1/4 bottom-0 h-[70%] w-[70%]" />
       <div className="cosmos-vignette absolute inset-0" />
-      <Stars count={16} />
+      {garden ? <GardenFrameScene /> : <Stars count={16} />}
       <div className="relative z-10 flex h-full flex-col items-center justify-center gap-2 px-3 text-center">
         <span className="text-shadow font-script text-[clamp(0.8rem,2.8vw,1.5rem)] leading-tight text-[color:var(--vu-accent-script)]">
           “a frame for our little light”
@@ -284,6 +286,53 @@ function FrameMedia({
         </p>
       </div>
     </div>
+  );
+}
+
+/**
+ * Garden placeholder scenery (age 2): morning light, a meadow and a few
+ * flowers instead of a star field. Deterministic, decorative only.
+ */
+function GardenFrameScene() {
+  return (
+    <svg
+      aria-hidden="true"
+      data-testid="garden-frame-scene"
+      viewBox="0 0 200 250"
+      preserveAspectRatio="xMidYMax slice"
+      className="absolute inset-0 h-full w-full"
+    >
+      <circle cx="40" cy="40" r="70" style={{ fill: "var(--vu-accent-cream)" }} opacity="0.12" />
+      <path d="M0 200 C 50 184, 110 210, 200 192 L200 250 L0 250 Z" style={{ fill: "var(--vu-box-top)" }} opacity="0.55" />
+      <path d="M0 220 C 70 206, 130 230, 200 214 L200 250 L0 250 Z" style={{ fill: "var(--vu-secondary)" }} opacity="0.85" />
+      {[24, 62, 104, 146, 182].map((x, index) => (
+        <g key={x} transform={`translate(${x} ${206 + (index % 2) * 10})`}>
+          <path d="M0 0 L0 18" style={{ stroke: "var(--vu-box-top)" }} strokeWidth="1.5" />
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <ellipse
+              key={angle}
+              cx="0"
+              cy="-4"
+              rx="2.6"
+              ry="4.4"
+              transform={`rotate(${angle})`}
+              style={{ fill: index % 2 ? "var(--vu-accent-pale)" : "var(--vu-accent)" }}
+            />
+          ))}
+          <circle r="1.8" style={{ fill: "var(--vu-accent-cream)" }} />
+        </g>
+      ))}
+      {[
+        [30, 120],
+        [150, 70],
+        [170, 140],
+        [90, 50],
+        [60, 160],
+        [130, 110],
+      ].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" style={{ fill: "var(--vu-accent-cream)" }} opacity="0.7" />
+      ))}
+    </svg>
   );
 }
 
@@ -314,9 +363,14 @@ function PhotoFrame({
   imageFit?: "cover" | "contain";
   unframed?: boolean;
 }) {
+  const { variant } = useContext(ExperienceCopyContext);
+  const frameShape =
+    variant === "garden"
+      ? "rounded-[3rem_1rem_3rem_1rem] border-2 border-[color:var(--vu-accent)]/40 shadow-[0_0_40px_-12px_rgba(var(--vu-accent-rgb),0.6)]"
+      : "rounded-3xl border border-[color:var(--vu-accent)]/25";
   return (
     <figure
-      className={`relative w-full overflow-hidden ${unframed ? "" : "rounded-3xl border border-[color:var(--vu-accent)]/25"} ${className ?? ""}`}
+      className={`relative w-full overflow-hidden ${unframed ? "" : frameShape} ${className ?? ""}`}
     >
       <FrameMedia
         kind={kind}
@@ -702,7 +756,29 @@ function MemoryBox({
             transition={{ duration: reduce ? 0 : 0.7, ease: "easeOut" }}
             className="flex w-full flex-col items-center"
           >
-            <Gallery items={items} getMediaUrl={getMediaUrl} />
+            {garden ? (
+              <GardenGallery
+                items={items.length > 0 ? items : [PLACEHOLDER_ITEM]}
+                isPlaceholder={(item) => item.id === PLACEHOLDER_ITEM.id}
+                caption={itemCaption}
+                thumbSrc={(item) =>
+                  item.id !== PLACEHOLDER_ITEM.id && item.kind === "image" ? getMediaUrl(item.id) : null
+                }
+                renderMedia={(item) => (
+                  <GalleryFrame
+                    item={item}
+                    getMediaUrl={getMediaUrl}
+                    imageFit="cover"
+                    unframed
+                    kenBurns={item.kind === "image" && item.id !== PLACEHOLDER_ITEM.id && !reduce}
+                    motionIndex={photoMotionIndex(item.id)}
+                    className="h-full w-full"
+                  />
+                )}
+              />
+            ) : (
+              <Gallery items={items} getMediaUrl={getMediaUrl} />
+            )}
           </motion.div>
         )}
       </AnimatePresence>

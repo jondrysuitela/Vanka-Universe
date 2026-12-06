@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import BirthdayAmbientEffects from "./BirthdayAmbientEffects";
+import GardenAmbient from "./garden/GardenAmbient";
 import GlitterBurst from "./GlitterBurst";
 import {
   BIRTHDAY_CELEBRATION_MS,
@@ -43,6 +44,12 @@ export default function BirthdayCountdown({
 }) {
   const reduce = useReducedMotion();
   const copy = experienceCopy(age);
+  // Garden theme (age 2): a flower cake with two candles, petals instead of
+  // fireworks. Every other age keeps the original cake.
+  const garden = copy.variant === "garden";
+  const candles = garden ? [165, 195] : [151, 180, 209];
+  const haloTint = garden ? "rgba(var(--vu-accent-pale-rgb),0.12)" : "rgba(139,92,246,0.12)";
+  const flashTint = garden ? "rgba(var(--vu-accent-rgb),0.28)" : "rgba(139,92,246,0.28)";
   const [celebrationReady, setCelebrationReady] = useState(false);
   const celebrating = now >= revealAt;
   const seconds = countdownSecondsUntil(revealAt, now);
@@ -78,7 +85,7 @@ export default function BirthdayCountdown({
       <div aria-hidden="true" className="cosmos-aurora-a absolute -top-32 left-[8%] h-[55vmin] w-[55vmin]" />
       <div aria-hidden="true" className="cosmos-aurora-b absolute right-[4%] top-[30%] h-[45vmin] w-[45vmin]" />
       <div aria-hidden="true" className="cosmos-vignette absolute inset-0" />
-      {celebrationReady && <BirthdayAmbientEffects />}
+      {celebrationReady && (garden ? <GardenAmbient /> : <BirthdayAmbientEffects />)}
 
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center">
         <p className="font-sans text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-[color:var(--vu-accent)] sm:text-xs">
@@ -97,7 +104,7 @@ export default function BirthdayCountdown({
             transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
             style={{
               background:
-                "radial-gradient(circle, rgba(var(--vu-accent-rgb),0.28) 0%, rgba(139,92,246,0.12) 42%, transparent 72%)",
+                `radial-gradient(circle, rgba(var(--vu-accent-rgb),0.28) 0%, ${haloTint} 42%, transparent 72%)`,
               filter: "blur(18px)",
             }}
           />
@@ -112,14 +119,29 @@ export default function BirthdayCountdown({
                 <stop offset="0" stopColor="#fff0cf" />
                 <stop offset="1" stopColor="#dcae73" />
               </linearGradient>
-              <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#913d70" />
-                <stop offset="1" stopColor="#452454" />
-              </linearGradient>
-              <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#f6d6e6" />
-                <stop offset="1" stopColor="#c47b9e" />
-              </linearGradient>
+              {garden ? (
+                <>
+                  <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-box-top)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-secondary)" }} />
+                  </linearGradient>
+                  <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" style={{ stopColor: "var(--vu-accent-pale)" }} />
+                    <stop offset="1" style={{ stopColor: "var(--vu-accent)" }} />
+                  </linearGradient>
+                </>
+              ) : (
+                <>
+                  <linearGradient id="cake-base" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#913d70" />
+                    <stop offset="1" stopColor="#452454" />
+                  </linearGradient>
+                  <linearGradient id="cake-top" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#f6d6e6" />
+                    <stop offset="1" stopColor="#c47b9e" />
+                  </linearGradient>
+                </>
+              )}
               <linearGradient id="candle" x1="0" x2="1">
                 <stop offset="0" stopColor="#e6bd69" />
                 <stop offset="0.5" stopColor="#fff2c6" />
@@ -140,12 +162,41 @@ export default function BirthdayCountdown({
             <ellipse cx="180" cy="157" rx="100" ry="25" fill="url(#cake-top)" />
             <path d="M80 158c16 11 25 4 37 13s22 5 32 14 22 5 31-2 19-7 29 0 22 7 32-3 22-11 39-3v-20z" fill="url(#cake-icing)" />
             <path d="M90 191c12 7 20 3 29 10s18 5 27 0 18-5 27 1 20 5 28-1 18-7 27-1 18 5 30-2" fill="none" stroke="#f8d9a0" strokeWidth="4" strokeLinecap="round" opacity="0.82" />
-            <circle cx="119" cy="177" r="4" fill="#f4d78e" />
-            <circle cx="242" cy="181" r="4" fill="#f4d78e" />
-            <circle cx="174" cy="209" r="4" fill="#f4d78e" />
-            <circle cx="205" cy="166" r="3" fill="#fff0c4" />
+            {garden ? (
+              <g data-testid="garden-cake-flowers">
+                {[
+                  [104, 196],
+                  [146, 212],
+                  [214, 210],
+                  [256, 194],
+                ].map(([x, y]) => (
+                  <g key={x} transform={`translate(${x} ${y})`}>
+                    <ellipse cx="-9" cy="4" rx="7" ry="3" transform="rotate(-25 -9 4)" style={{ fill: "var(--vu-box-top)" }} />
+                    {[0, 72, 144, 216, 288].map((angle) => (
+                      <ellipse
+                        key={angle}
+                        cx="0"
+                        cy="-5"
+                        rx="3.6"
+                        ry="5.6"
+                        transform={`rotate(${angle})`}
+                        style={{ fill: "var(--vu-accent)" }}
+                      />
+                    ))}
+                    <circle r="2.6" style={{ fill: "var(--vu-accent-cream)" }} />
+                  </g>
+                ))}
+              </g>
+            ) : (
+              <>
+                <circle cx="119" cy="177" r="4" fill="#f4d78e" />
+                <circle cx="242" cy="181" r="4" fill="#f4d78e" />
+                <circle cx="174" cy="209" r="4" fill="#f4d78e" />
+                <circle cx="205" cy="166" r="3" fill="#fff0c4" />
+              </>
+            )}
 
-            {[151, 180, 209].map((x, index) => (
+            {candles.map((x, index) => (
               <g key={x}>
                 <rect x={x - 7} y="105" width="14" height="46" rx="5" fill="url(#candle)" />
                 <path d={`M${x} 105v-6`} stroke="#39253b" strokeWidth="2" strokeLinecap="round" />
@@ -232,7 +283,7 @@ export default function BirthdayCountdown({
               transition={{ duration: 3.6, ease: "easeOut" }}
               style={{
                 background:
-                  "radial-gradient(ellipse at 50% 42%, rgba(255,248,220,0.9) 0%, rgba(var(--vu-accent-glow-rgb),0.38) 18%, rgba(139,92,246,0.28) 42%, rgba(var(--vu-void-rgb),0) 76%)",
+                  `radial-gradient(ellipse at 50% 42%, rgba(255,248,220,0.9) 0%, rgba(var(--vu-accent-glow-rgb),0.38) 18%, ${flashTint} 42%, rgba(var(--vu-void-rgb),0) 76%)`,
               }}
             />
             {!reduce &&
@@ -319,7 +370,7 @@ export default function BirthdayCountdown({
               className="relative z-10 mt-6 flex flex-col items-center"
             >
               <p className="mb-3 rounded-full border border-[color:var(--vu-accent-glow)]/45 bg-[color:var(--vu-primary)]/65 px-4 py-1.5 font-sans text-[0.58rem] font-bold uppercase tracking-[0.38em] text-[color:var(--vu-accent-glow)] shadow-[0_0_28px_-8px_rgba(var(--vu-accent-glow-rgb),0.8)] sm:text-[0.68rem]">
-                A new orbit begins
+                {garden ? "A new bloom begins" : "A new orbit begins"}
               </p>
               <h2 className="bg-gradient-to-b from-white via-[color:var(--vu-accent-cream)] to-[color:var(--vu-accent)] bg-clip-text font-display text-3xl leading-tight text-transparent drop-shadow-[0_0_28px_rgba(var(--vu-accent-glow-rgb),0.55)] sm:text-5xl">
                 Selamat Ulang Tahun,

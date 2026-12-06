@@ -58,4 +58,26 @@ describe("BirthdayCountdown", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buka Kado Vanka" }));
     expect(onOpenGift).toHaveBeenCalledOnce();
   });
+
+  it("shows a flower cake with two candles for the garden birthday", () => {
+    const revealAt = Date.parse("2027-10-26T15:00:00.000Z");
+    const { container, rerender } = render(
+      <BirthdayCountdown revealAt={revealAt} now={revealAt - 5000} onOpenGift={() => {}} age={2} />,
+    );
+    expect(screen.getByText("Little Garden of Wonders")).toBeTruthy();
+    expect(screen.getByTestId("garden-cake-flowers")).toBeTruthy();
+    expect(container.querySelectorAll('path[fill="#ffd36e"]')).toHaveLength(2);
+
+    rerender(<BirthdayCountdown revealAt={revealAt} now={revealAt} onOpenGift={() => {}} age={2} />);
+    expect(screen.getByText("A new bloom begins")).toBeTruthy();
+  });
+
+  it("keeps three candles and no flowers for the first birthday", () => {
+    const revealAt = Date.parse("2026-10-26T15:00:00.000Z");
+    const { container } = render(
+      <BirthdayCountdown revealAt={revealAt} now={revealAt - 5000} onOpenGift={() => {}} />,
+    );
+    expect(screen.queryByTestId("garden-cake-flowers")).toBeNull();
+    expect(container.querySelectorAll('path[fill="#ffd36e"]')).toHaveLength(3);
+  });
 });
