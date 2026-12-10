@@ -18,6 +18,7 @@ import {
   describeSavings,
   readIntoMemory,
 } from "@/lib/media/compress";
+import { createScrapbookCrop, detectCropPosition } from "@/lib/media/crop-image";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 
 /**
@@ -143,11 +144,26 @@ interface SavedMedia {
   description?: string | null;
 }
 
+/**
+ * The photo cut to the 4:5 birthday frame with its subject in the middle, or
+ * null when the browser cannot do it (the original is then used as it is). A
+ * GIF is left alone: cropping would drop the animation.
+ */
+async function autoCrop(file: File): Promise<File | null> {
+  if (file.type === "image/gif") return null;
+  try {
+    return await createScrapbookCrop(file, await detectCropPosition(file));
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminMediaPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selected, setSelected] = useState<SelectedFile | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
 
   // Optional upload-time metadata (judul + keterangan).
   const [uploadTitle, setUploadTitle] = useState("");
@@ -208,8 +224,12 @@ export default function AdminMediaPage() {
     }
 
     let file: File;
+    let cropped: File | null = null;
+    setPickerError(null);
+    setPreparing(true);
     try {
       file = result.kind === "image" ? await readIntoMemory(picked) : picked;
+      if (result.kind === "image") cropped = await autoCrop(file);
     } catch {
       setPickerError(
         "Foto tidak bisa dibaca dari perangkat ini. Jika foto tersimpan di cloud (Google Photos/iCloud), unduh dulu ke galeri, lalu pilih lagi.",
@@ -218,9 +238,9 @@ export default function AdminMediaPage() {
     } finally {
       // Allow re-selecting the same file name/content later.
       input.value = "";
+      setPreparing(false);
     }
 
-    setPickerError(null);
     setSaveError(null);
     // Local-only preview until the user explicitly saves.
     setSelected({
@@ -229,6 +249,7 @@ export default function AdminMediaPage() {
       size: file.size,
       kind: result.kind,
       url: URL.createObjectURL(file),
+      ...(cropped ? { uploadFile: cropped, uploadUrl: URL.createObjectURL(cropped) } : {}),
     });
     setCropOpen(false);
   }
@@ -447,6 +468,12 @@ export default function AdminMediaPage() {
             />
           </label>
 
+          {preparing && (
+            <p role="status" className="text-sm text-[#fdf3d8]/75">
+              Menyiapkan file…
+            </p>
+          )}
+
           {pickerError && (
             <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
               {pickerError}
@@ -517,7 +544,7 @@ export default function AdminMediaPage() {
                 </p>
                 <p className="pt-1 font-medium text-[#f6d77a]">
                   {selected.uploadFile
-                    ? "Hasil crop 4:5 siap diupload. Foto asli di perangkat tidak diubah."
+                    ? "Foto di-crop ke frame 4:5 dan siap diupload. Foto asli di perangkat tidak diubah."
                     : "Pratinjau sementara — belum tersimpan"}
                 </p>
               </div>
@@ -559,7 +586,7 @@ export default function AdminMediaPage() {
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || preparing}
                   className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] px-6 py-2.5 text-sm font-semibold text-[#050814] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a] disabled:opacity-50"
                 >
                   {saving ? "Menyimpan…" : "Simpan ke Server"}

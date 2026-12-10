@@ -4,6 +4,17 @@ import "../../../../__tests__/jsdom-stubs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+// The canvas work needs a real browser; here only the page's use of it matters.
+const crop = vi.hoisted(() => ({ fails: false }));
+vi.mock("@/lib/media/crop-image", async (original) => ({
+  ...(await original<typeof import("@/lib/media/crop-image")>()),
+  detectCropPosition: async () => ({ zoom: 1, x: 0.5, y: 0 }),
+  createScrapbookCrop: async (file: File, position: { x: number }) => {
+    if (crop.fails) throw new Error("no canvas");
+    return new File([new Uint8Array(4)], `auto-${position.x}.jpg`, { type: file.type });
+  },
+}));
+
 import AdminMediaPage from "@/app/admin/(protected)/media/page";
 import { ToastProvider } from "@/components/admin/ui/ToastProvider";
 import { installFetchMock } from "@/components/archive/__tests__/fetch-fixtures";
@@ -13,6 +24,7 @@ URL.createObjectURL = () => "blob:preview";
 URL.revokeObjectURL = () => {};
 
 afterEach(() => {
+  crop.fails = false;
   cleanup();
   vi.restoreAllMocks();
 });
@@ -98,10 +110,33 @@ describe("AdminMediaPage", () => {
     const { uploads } = openPicker(() => {
       throw new TypeError("Failed to fetch");
     });
+    crop.fails = true;
     pick(photo(1, async () => new ArrayBuffer(2048)));
     fireEvent.click(await screen.findByRole("button", { name: "Simpan ke Server" }));
 
     expect(await screen.findByText(/Koneksi terputus saat mengunggah \(2\.0 KB\)/)).toBeTruthy();
     await waitFor(() => expect(uploads()).toHaveLength(1));
+  });
+
+  const sentName = (call: { init?: RequestInit }) =>
+    ((call.init?.body as FormData).get("file") as File).name;
+
+  it("crops a picked photo to the frame around its subject and uploads that", async () => {
+    const { uploads } = openPicker(() => ({ status: 500 }));
+    pick(photo(1, async () => new ArrayBuffer(2048)));
+
+    expect(await screen.findByText(/di-crop ke frame 4:5/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Simpan ke Server" }));
+    await waitFor(() => expect(uploads()).toHaveLength(1));
+    expect(sentName(uploads()[0])).toBe("auto-0.5.jpg");
+  });
+
+  it("uploads the original when the admin chooses it", async () => {
+    const { uploads } = openPicker(() => ({ status: 500 }));
+    pick(photo(1, async () => new ArrayBuffer(2048)));
+    fireEvent.click(await screen.findByRole("button", { name: "Gunakan foto asli" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simpan ke Server" }));
+    await waitFor(() => expect(uploads()).toHaveLength(1));
+    expect(sentName(uploads()[0])).toBe("hp.jpg");
   });
 });

@@ -136,7 +136,7 @@ interface DecodedImage {
  * Decode an image, falling back to an `<img>` element: some phone browsers
  * refuse `createImageBitmap` for large camera photos they can still display.
  */
-async function decodeImage(file: File): Promise<DecodedImage> {
+export async function decodeImage(file: File): Promise<DecodedImage> {
   try {
     const bitmap = await createImageBitmap(file);
     return {

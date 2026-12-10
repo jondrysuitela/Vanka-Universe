@@ -7,6 +7,7 @@ import {
   createScrapbookCrop,
   imageCropRect,
   SCRAPBOOK_CROP_ASPECT,
+  subjectCropPosition,
 } from "@/lib/media/crop-image";
 
 afterEach(() => {
@@ -50,6 +51,43 @@ describe("imageCropRect", () => {
     expect(() => imageCropRect(0, 2000, { zoom: 1, x: 0, y: 0 })).toThrow(
       "Foto tidak memiliki dimensi yang valid.",
     );
+  });
+});
+
+describe("subjectCropPosition", () => {
+  /** Plain blue picture with a skin-coloured block centred on (cx, cy). */
+  function picture(width: number, height: number, cx?: number, cy?: number) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const inside =
+          cx !== undefined && cy !== undefined && Math.abs(x - cx) < 6 && Math.abs(y - cy) < 8;
+        data.set(inside ? [200, 145, 115, 255] : [60, 90, 160, 255], (y * width + x) * 4);
+      }
+    }
+    return { data, width, height };
+  }
+
+  it("puts a person standing off-centre in the middle of the frame", () => {
+    for (const cx of [45, 64, 80]) {
+      const crop = imageCropRect(128, 80, subjectCropPosition(picture(128, 80, cx, 40)));
+      expect(Math.abs(crop.x + crop.width / 2 - cx)).toBeLessThan(4);
+    }
+  });
+
+  it("follows the subject up and down in a tall photo", () => {
+    const crop = imageCropRect(60, 128, subjectCropPosition(picture(60, 128, 30, 45)));
+    expect(Math.abs(crop.y + crop.height / 2 - 45)).toBeLessThan(5);
+  });
+
+  it("keeps a subject near the edge inside the frame", () => {
+    const crop = imageCropRect(128, 80, subjectCropPosition(picture(128, 80, 8, 40)));
+    expect(crop.x).toBeLessThan(2);
+  });
+
+  it("stays in the middle when there is no subject or nothing to move", () => {
+    expect(subjectCropPosition(picture(128, 80))).toEqual({ zoom: 1, x: 0, y: 0 });
+    expect(subjectCropPosition(picture(80, 100, 10, 10))).toEqual({ zoom: 1, x: 0, y: 0 });
   });
 });
 

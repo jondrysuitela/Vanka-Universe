@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  CENTERED_CROP,
   createScrapbookCrop,
+  detectCropPosition,
   SCRAPBOOK_CROP_ASPECT,
   type ImageCropPosition,
 } from "@/lib/media/crop-image";
-
-const INITIAL_CROP: ImageCropPosition = { zoom: 1, x: 0, y: 0 };
 
 function clamp(value: number): number {
   return Math.min(1, Math.max(-1, value));
@@ -39,7 +39,10 @@ export default function ScrapbookImageCropper({
   } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [position, setPosition] = useState<ImageCropPosition>(INITIAL_CROP);
+  const [position, setPosition] = useState<ImageCropPosition>(CENTERED_CROP);
+  const [autoPosition, setAutoPosition] = useState<ImageCropPosition>(CENTERED_CROP);
+  /** True once the admin adjusts the crop; a late automatic result never overrides it. */
+  const adjusted = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
 
@@ -51,6 +54,25 @@ export default function ScrapbookImageCropper({
       URL.revokeObjectURL(url);
     };
   }, [file]);
+
+  // Start with the subject in the middle of the frame.
+  useEffect(() => {
+    let active = true;
+    adjusted.current = false;
+    void detectCropPosition(file).then((detected) => {
+      if (!active) return;
+      setAutoPosition(detected);
+      if (!adjusted.current) setPosition(detected);
+    });
+    return () => {
+      active = false;
+    };
+  }, [file]);
+
+  function adjust(change: Partial<ImageCropPosition>) {
+    adjusted.current = true;
+    setPosition((current) => ({ ...current, ...change }));
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -76,6 +98,7 @@ export default function ScrapbookImageCropper({
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (!dimensions) return;
+    adjusted.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -91,8 +114,7 @@ export default function ScrapbookImageCropper({
     const bounds = stageRef.current?.getBoundingClientRect();
     if (!drag || drag.pointerId !== event.pointerId || !bounds) return;
 
-    setPosition((current) => ({
-      ...current,
+    adjust({
       x:
         maxShiftX === 0
           ? 0
@@ -101,7 +123,7 @@ export default function ScrapbookImageCropper({
         maxShiftY === 0
           ? 0
           : clamp(drag.panY + ((event.clientY - drag.y) / bounds.height / (maxShiftY / 50))),
-    }));
+    });
   }
 
   function handlePointerEnd(event: React.PointerEvent<HTMLDivElement>) {
@@ -184,12 +206,7 @@ export default function ScrapbookImageCropper({
             max="3"
             step="0.01"
             value={position.zoom}
-            onChange={(event) =>
-              setPosition((current) => ({
-                ...current,
-                zoom: Number(event.currentTarget.value),
-              }))
-            }
+            onChange={(event) => adjust({ zoom: Number(event.currentTarget.value) })}
             className="mt-2 block w-full accent-[#e9c67c]"
             aria-label="Zoom foto"
           />
@@ -204,9 +221,7 @@ export default function ScrapbookImageCropper({
               max="100"
               step="1"
               value={Math.round(position.x * 100)}
-              onChange={(event) =>
-                setPosition((current) => ({ ...current, x: Number(event.currentTarget.value) / 100 }))
-              }
+              onChange={(event) => adjust({ x: Number(event.currentTarget.value) / 100 })}
               className="mt-2 block w-full accent-[#e9c67c]"
               aria-label="Posisi horizontal crop"
             />
@@ -219,9 +234,7 @@ export default function ScrapbookImageCropper({
               max="100"
               step="1"
               value={Math.round(position.y * 100)}
-              onChange={(event) =>
-                setPosition((current) => ({ ...current, y: Number(event.currentTarget.value) / 100 }))
-              }
+              onChange={(event) => adjust({ y: Number(event.currentTarget.value) / 100 })}
               className="mt-2 block w-full accent-[#e9c67c]"
               aria-label="Posisi vertikal crop"
             />
@@ -235,6 +248,14 @@ export default function ScrapbookImageCropper({
         )}
 
         <div className="flex flex-wrap justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => setPosition(autoPosition)}
+            disabled={!dimensions || processing}
+            className="mr-auto rounded-lg border border-[#f6d77a]/45 px-4 py-2.5 text-sm text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-50"
+          >
+            Posisi otomatis
+          </button>
           <button
             type="button"
             onClick={onCancel}
