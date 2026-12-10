@@ -12,7 +12,12 @@ import { useToast } from "@/components/admin/ui/ToastProvider";
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import { cycleContainingUpload, isCycleRevealed } from "@/lib/birthday/cycle";
 import { saveLetterEnsuringEdition } from "@/lib/birthday/letter-sync";
-import { compressForUpload, describeSavings } from "@/lib/media/compress";
+import {
+  MAX_FUNCTION_UPLOAD_BYTES,
+  compressForUpload,
+  describeSavings,
+  readIntoMemory,
+} from "@/lib/media/compress";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 
 /**
@@ -29,7 +34,8 @@ import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCroppe
 type MediaKind = "image" | "video";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
+// Videos are sent as they are, so the hosting request limit applies to them.
+const MAX_VIDEO_BYTES = MAX_FUNCTION_UPLOAD_BYTES;
 
 /**
  * Client-side pre-checks — an early convenience filter, NOT a security
@@ -108,7 +114,7 @@ function validateFile(file: File): { kind: MediaKind } | { error: string } {
   if (file.size > limit) {
     return {
       error: `Ukuran file terlalu besar (${formatBytes(file.size)}). Maksimal ${
-        entry.kind === "image" ? "10 MB untuk gambar" : "50 MB untuk video"
+        entry.kind === "image" ? "10 MB untuk gambar" : `${formatBytes(MAX_VIDEO_BYTES)} untuk video`
       }.`,
     };
   }
@@ -189,16 +195,29 @@ export default function AdminMediaPage() {
     };
   }, []);
 
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    // Allow re-selecting the same file name/content later.
-    event.target.value = "";
-    if (!file) return;
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const picked = input.files?.[0];
+    if (!picked) return;
 
-    const result = validateFile(file);
+    const result = validateFile(picked);
     if ("error" in result) {
+      input.value = "";
       setPickerError(result.error);
       return;
+    }
+
+    let file: File;
+    try {
+      file = result.kind === "image" ? await readIntoMemory(picked) : picked;
+    } catch {
+      setPickerError(
+        "Foto tidak bisa dibaca dari perangkat ini. Jika foto tersimpan di cloud (Google Photos/iCloud), unduh dulu ke galeri, lalu pilih lagi.",
+      );
+      return;
+    } finally {
+      // Allow re-selecting the same file name/content later.
+      input.value = "";
     }
 
     setPickerError(null);
@@ -228,6 +247,7 @@ export default function AdminMediaPage() {
     if (!selected || saving) return;
     setSaving(true);
     setSaveError(null);
+    let sentBytes: number | null = null;
     try {
       // Shrink photos in the browser first: a camera-sized JPEG becomes a
       // modest, still-sharp file, so every grid that renders it stays light.
@@ -237,6 +257,15 @@ export default function AdminMediaPage() {
         setSaveError("Ukuran foto hasil crop masih melebihi 10 MB.");
         return;
       }
+      if (shrunk.file.size > MAX_FUNCTION_UPLOAD_BYTES) {
+        setSaveError(
+          `File masih ${formatBytes(shrunk.file.size)}. Server menerima maksimal ${formatBytes(
+            MAX_FUNCTION_UPLOAD_BYTES,
+          )} per unggahan. Perkecil file ini dulu.`,
+        );
+        return;
+      }
+      sentBytes = shrunk.file.size;
 
       const form = new FormData();
       form.append("file", shrunk.file, shrunk.file.name);
@@ -266,7 +295,11 @@ export default function AdminMediaPage() {
         type: "success",
       });
     } catch {
-      setSaveError("Tidak dapat menghubungi server.");
+      setSaveError(
+        sentBytes === null
+          ? "File gagal disiapkan di browser. Coba pilih file lagi."
+          : `Koneksi terputus saat mengunggah (${formatBytes(sentBytes)}). Periksa internet, lalu coba lagi.`,
+      );
     } finally {
       setSaving(false);
     }
@@ -397,7 +430,7 @@ export default function AdminMediaPage() {
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-display tracking-wider text-[#fdf3d8]">Pilih File Media</h2>
             <p className="text-xs text-[#fdf3d8]/60">
-              Gambar (JPEG, PNG, WebP, GIF) maks 10 MB · Video MP4 maks 50 MB. Tipe nyata diperiksa
+              Gambar (JPEG, PNG, WebP, GIF) maks 10 MB · Video MP4 maks {formatBytes(MAX_VIDEO_BYTES)}. Tipe nyata diperiksa
               ulang oleh server sebelum disimpan. Foto JPEG, PNG, dan WebP bisa di-crop ke rasio
               scrapbook 4:5 sebelum upload.
             </p>

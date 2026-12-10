@@ -56,6 +56,30 @@ export const QUALITY = 0.82;
  */
 export const SKIP_BELOW_BYTES = 200 * 1024;
 
+/**
+ * Largest file that can go through `POST /api/media` in production.
+ *
+ * Vercel refuses a function request body above 4.5 MB before it reaches the
+ * app (`413 FUNCTION_PAYLOAD_TOO_LARGE`). The margin covers the multipart
+ * framing and the title/description fields. Direct-to-R2 uploads (the private
+ * archive) are not bound by this.
+ */
+export const MAX_FUNCTION_UPLOAD_BYTES = Math.floor(4.4 * 1024 * 1024);
+
+/**
+ * Copy a picked file into memory.
+ *
+ * A phone often hands the page a reference to a gallery or cloud item, not the
+ * bytes. That reference can stop being readable before the upload starts, and
+ * the browser then reports it as a failed connection. Reading it right after
+ * picking fails early instead, with a cause the caller can name.
+ */
+export async function readIntoMemory(file: File): Promise<File> {
+  const bytes = await file.arrayBuffer();
+  if (bytes.byteLength === 0) throw new Error("The picked file is empty.");
+  return new File([bytes], file.name, { type: file.type, lastModified: file.lastModified });
+}
+
 /** Never upscale, and never return something larger than the original. */
 export function scaledDimensions(
   width: number,
@@ -90,7 +114,7 @@ export interface CompressResult {
   originalBytes: number;
 }
 
-/** Output type for a source image: PNG keeps transparency, the rest become JPEG. */
+/** Output type for a source image: PNG keeps transparency, the rest become JPEG (see also the PNG size fallback). */
 function targetTypeFor(type: string): "image/png" | "image/jpeg" {
   return type === "image/png" ? "image/png" : "image/jpeg";
 }
@@ -99,6 +123,53 @@ function renamedFor(name: string, mime: string): string {
   const ext = mime === "image/png" ? "png" : "jpg";
   const base = name.replace(/\.[^./\\]+$/, "");
   return `${base}.${ext}`;
+}
+
+interface DecodedImage {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  release: () => void;
+}
+
+/**
+ * Decode an image, falling back to an `<img>` element: some phone browsers
+ * refuse `createImageBitmap` for large camera photos they can still display.
+ */
+async function decodeImage(file: File): Promise<DecodedImage> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      release: () => bitmap.close(),
+    };
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return {
+        source: image,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+        release: () => URL.revokeObjectURL(url),
+      };
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+}
+
+function encodeCanvas(
+  canvas: HTMLCanvasElement,
+  mime: string,
+  quality: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
 }
 
 /**
@@ -124,12 +195,12 @@ export async function compressImageFile(
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return unchanged;
 
   try {
-    const bitmap = await createImageBitmap(file);
-    const { width, height } = scaledDimensions(bitmap.width, bitmap.height, maxEdge);
-    const needsResize = width !== bitmap.width || height !== bitmap.height;
+    const decoded = await decodeImage(file);
+    const { width, height } = scaledDimensions(decoded.width, decoded.height, maxEdge);
+    const needsResize = width !== decoded.width || height !== decoded.height;
     // Fits the cap AND already small in bytes: keep the original bytes.
     if (!needsResize && file.size <= SKIP_BELOW_BYTES) {
-      bitmap.close();
+      decoded.release();
       return unchanged;
     }
 
@@ -138,18 +209,25 @@ export async function compressImageFile(
     canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) {
-      bitmap.close();
+      decoded.release();
       return unchanged;
     }
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
+    context.drawImage(decoded.source, 0, 0, width, height);
+    decoded.release();
 
-    const mime = targetTypeFor(file.type);
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((result) => resolve(result), mime, quality);
-    });
+    let mime = targetTypeFor(file.type);
+    let blob = await encodeCanvas(canvas, mime, quality);
+    if (mime === "image/png" && blob && blob.size > MAX_FUNCTION_UPLOAD_BYTES) {
+      // A photo saved as PNG stays too big to upload even when resized. Send
+      // it as JPEG; transparent areas become white, not black.
+      context.globalCompositeOperation = "destination-over";
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, width, height);
+      mime = "image/jpeg";
+      blob = await encodeCanvas(canvas, mime, quality);
+    }
     if (!blob || blob.size === 0) return unchanged;
 
     // A re-encode that is not actually smaller is wasted work.

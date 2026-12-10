@@ -2,11 +2,15 @@
 import "../../../../__tests__/jsdom-stubs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import AdminMediaPage from "@/app/admin/(protected)/media/page";
 import { ToastProvider } from "@/components/admin/ui/ToastProvider";
 import { installFetchMock } from "@/components/archive/__tests__/fetch-fixtures";
+
+// jsdom has no object URLs; the previews only need a string.
+URL.createObjectURL = () => "blob:preview";
+URL.revokeObjectURL = () => {};
 
 afterEach(() => {
   cleanup();
@@ -46,5 +50,58 @@ describe("AdminMediaPage", () => {
     );
     expect(await screen.findByAltText("ultah.jpg")).toBeTruthy();
     expect(screen.queryByAltText("arsip-ibu.jpg")).toBeNull();
+  });
+
+  function openPicker(onUpload: () => { status: number; body?: unknown }) {
+    const { calls } = installFetchMock((url, init) => {
+      if (url !== "/api/media") return { status: 404 };
+      return init?.method === "POST" ? onUpload() : { status: 200, body: { data: [] } };
+    });
+    render(
+      <ToastProvider>
+        <AdminMediaPage />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tambah Media" }));
+    return { uploads: () => calls.filter((call) => call.init?.method === "POST") };
+  }
+
+  function photo(bytes: number, read: () => Promise<ArrayBuffer>, type = "image/jpeg", name = "hp.jpg") {
+    const file = new File([new Uint8Array(bytes)], name, { type });
+    Object.defineProperty(file, "arrayBuffer", { value: read });
+    return file;
+  }
+
+  const pick = (file: File) =>
+    fireEvent.change(screen.getByLabelText("Pilih file media"), { target: { files: [file] } });
+
+  it("says the photo cannot be read when the phone does not hand over its bytes", async () => {
+    const { uploads } = openPicker(() => ({ status: 201 }));
+    pick(photo(8, () => Promise.reject(new DOMException("gone", "NotReadableError"))));
+
+    expect(await screen.findByText(/Foto tidak bisa dibaca dari perangkat ini/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Simpan ke Server" })).toBeNull();
+    expect(uploads()).toHaveLength(0);
+  });
+
+  it("does not send a file the host would refuse for its size", async () => {
+    const { uploads } = openPicker(() => ({ status: 201 }));
+    const size = 5 * 1024 * 1024;
+    pick(photo(1, async () => new ArrayBuffer(size), "image/gif", "besar.gif"));
+    fireEvent.click(await screen.findByRole("button", { name: "Simpan ke Server" }));
+
+    expect(await screen.findByText(/Server menerima maksimal 4\.4 MB per unggahan/)).toBeTruthy();
+    expect(uploads()).toHaveLength(0);
+  });
+
+  it("reports a dropped connection with the size that was being sent", async () => {
+    const { uploads } = openPicker(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    pick(photo(1, async () => new ArrayBuffer(2048)));
+    fireEvent.click(await screen.findByRole("button", { name: "Simpan ke Server" }));
+
+    expect(await screen.findByText(/Koneksi terputus saat mengunggah \(2\.0 KB\)/)).toBeTruthy();
+    await waitFor(() => expect(uploads()).toHaveLength(1));
   });
 });
