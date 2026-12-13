@@ -13,6 +13,7 @@ const NAV = [
   { href: "/admin/themes", label: "Katalog Tema Tahunan" },
   { href: "/admin/content", label: "Editor Konten" },
   { href: "/admin/archive", label: "Arsip Privat" },
+  { href: "/admin/visitors", label: "Pengunjung" },
   { href: "/admin/settings", label: "Pengaturan" },
 ];
 

@@ -6,6 +6,9 @@ import {
   Cinzel,
   Dancing_Script,
 } from "next/font/google";
+import { Suspense } from "react";
+
+import VisitTracker from "@/components/VisitTracker";
 import "./globals.css";
 
 const inter = Inter({
@@ -96,6 +99,10 @@ export default function RootLayout({
 
       <body className="cosmos-body min-h-full font-sans">
         {children}
+        {/* Anonymous page-view counter for the admin "Pengunjung" page. */}
+        <Suspense fallback={null}>
+          <VisitTracker />
+        </Suspense>
       </body>
     </html>
   );
