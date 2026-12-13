@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 
 import {
@@ -35,6 +42,8 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
   const [playing, setPlaying] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const stripRef = useRef<HTMLOListElement>(null);
+  /** Set while a swipe is under way, so the click that ends it is not a tap. */
+  const dragged = useRef(false);
 
   const count = photos.length;
   const safeIndex = Math.min(index, Math.max(count - 1, 0));
@@ -112,12 +121,44 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
     else if (info.offset.x >= SWIPE_PX) goPrev();
   }
 
-  const slide = {
-    initial: reduce ? { opacity: 0 } : { opacity: 0, x: direction * 80 },
-    animate: { opacity: 1, x: 0 },
-    exit: reduce ? { opacity: 0 } : { opacity: 0, x: direction * -80 },
-    transition: { duration: reduce ? 0.2 : 0.45, ease: "easeOut" as const },
+  // Parallax: the frame slides a full width while the photo inside it moves a
+  // little the other way and settles from a slight zoom, so the photo seems to
+  // sit deeper than its frame. Under reduced motion it is a plain fade.
+  const ease = [0.22, 1, 0.36, 1] as const;
+  const frameVariants = reduce
+    ? { enter: { opacity: 0 }, center: { opacity: 1 }, leave: { opacity: 0 } }
+    : {
+        enter: (dir: number) => ({ x: `${dir * 100}%` }),
+        center: { x: "0%" },
+        leave: (dir: number) => ({ x: `${dir * -100}%` }),
+      };
+  const photoVariants = reduce
+    ? { enter: {}, center: {}, leave: {} }
+    : {
+        enter: (dir: number) => ({ x: `${dir * -45}%`, scale: 1.12 }),
+        center: { x: "0%", scale: 1 },
+        leave: (dir: number) => ({ x: `${dir * 45}%`, scale: 1.06 }),
+      };
+  const backdropVariants = {
+    enter: (dir: number) => (reduce ? { opacity: 0 } : { opacity: 0, x: `${dir * 12}%` }),
+    center: { opacity: 0.45, x: "0%" },
+    leave: (dir: number) => (reduce ? { opacity: 0 } : { opacity: 0, x: `${dir * -12}%` }),
   };
+  const slideTransition = { duration: reduce ? 0.25 : 0.9, ease };
+
+  // A tap on the left or right part of the photo moves back or on, unless the
+  // tap ended a swipe.
+  function onStageClick(event: MouseEvent<HTMLDivElement>) {
+    if (!many || dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    if ((event.target as Element).closest("button")) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0) return;
+    if (event.clientX - box.left < box.width / 2) goPrev();
+    else goNext();
+  }
 
   const arrow =
     "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 text-lg text-white backdrop-blur-md transition hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e9c67c]";
@@ -126,36 +167,59 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
 
   const stage = (large: boolean) => (
     <div
+      onClick={onStageClick}
       className={`relative overflow-hidden bg-black ${
         large ? "h-full w-full" : "aspect-[4/3] w-full rounded-[1.25rem] sm:aspect-[16/10]"
       }`}
     >
-      {/* Soft, blurred copy of the photo behind it fills the empty sides. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 scale-110 bg-cover bg-center opacity-45 blur-2xl"
-        style={{ backgroundImage: `url("${src}")` }}
-      />
-      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+      {/* Soft, blurred copy of the photo behind it fills the empty sides; it
+          drifts more slowly than the photo, the far layer of the parallax. */}
+      <AnimatePresence initial={false} custom={direction}>
+        <motion.div
+          key={`backdrop-${current.mediaId}`}
+          aria-hidden="true"
+          className="absolute inset-0 scale-125 bg-cover bg-center blur-2xl"
+          style={{ backgroundImage: `url("${src}")` }}
+          custom={direction}
+          variants={backdropVariants}
+          initial="enter"
+          animate="center"
+          exit="leave"
+          transition={slideTransition}
+        />
+      </AnimatePresence>
+      <AnimatePresence initial={false} custom={direction}>
         <motion.div
           key={current.mediaId}
           data-testid="archive-slide"
           data-media-id={current.mediaId}
-          className="absolute inset-0 flex items-center justify-center"
+          className={`absolute inset-0 flex items-center justify-center overflow-hidden ${
+            many ? "cursor-pointer" : ""
+          }`}
           drag={many ? "x" : false}
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.25}
+          onDragStart={() => {
+            dragged.current = true;
+          }}
           onDragEnd={onDragEnd}
-          {...slide}
+          custom={direction}
+          variants={frameVariants}
+          initial="enter"
+          animate="center"
+          exit="leave"
+          transition={slideTransition}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <motion.img
             src={src}
             alt={alt}
             decoding="async"
             fetchPriority="high"
             draggable={false}
-            className="max-h-full max-w-full select-none object-contain"
+            custom={direction}
+            variants={photoVariants}
+            transition={slideTransition}
+            className="max-h-full max-w-full select-none object-contain will-change-transform"
           />
         </motion.div>
       </AnimatePresence>

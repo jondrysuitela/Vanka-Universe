@@ -20,6 +20,8 @@ vi.mock("framer-motion", async () => {
             "dragConstraints",
             "dragElastic",
             "onDragEnd",
+            "onDragStart",
+            "variants",
           ]) {
             delete elementProps[prop];
           }
@@ -89,7 +91,20 @@ describe("ArchivePhotoSlideshow", () => {
     ).toBe("true");
   });
 
-  it("plays and pauses the slideshow", () => {
+  it("moves on a tap on the right half of the photo and back on the left half", () => {
+    render(<ArchivePhotoSlideshow photos={PHOTOS} />);
+    const stage = screen.getAllByTestId("archive-slide")[0].parentElement as HTMLElement;
+    stage.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 }) as DOMRect;
+
+    fireEvent.click(stage, { clientX: 300 });
+    expect(slideId()).toBe(PHOTOS[1].mediaId);
+
+    fireEvent.click(stage, { clientX: 100 });
+    expect(slideId()).toBe(PHOTOS[0].mediaId);
+  });
+
+    it("plays and pauses the slideshow", () => {
     vi.useFakeTimers();
     render(<ArchivePhotoSlideshow photos={PHOTOS} />);
 
