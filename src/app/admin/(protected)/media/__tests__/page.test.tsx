@@ -15,6 +15,16 @@ vi.mock("@/lib/media/crop-image", async (original) => ({
   },
 }));
 
+const video = vi.hoisted(() => ({ calls: [] as Array<{ name: string; target: number }> }));
+vi.mock("@/lib/media/compress-video", async (original) => ({
+  ...(await original<typeof import("@/lib/media/compress-video")>()),
+  compressVideoToFit: async (file: File, target: number, onProgress?: (n: number) => void) => {
+    video.calls.push({ name: file.name, target });
+    onProgress?.(0.5);
+    return new File([new Uint8Array(8)], "kecil.mp4", { type: "video/mp4" });
+  },
+}));
+
 import AdminMediaPage from "@/app/admin/(protected)/media/page";
 import { ToastProvider } from "@/components/admin/ui/ToastProvider";
 import { installFetchMock } from "@/components/archive/__tests__/fetch-fixtures";
@@ -202,5 +212,19 @@ describe("AdminMediaPage", () => {
     );
     expect(await screen.findByLabelText("Judul Bagus.jpg")).toBeTruthy();
     expect(screen.getByText(/File dilewati:\s*dokumen\.pdf: Tipe file tidak didukung/)).toBeTruthy();
+  });
+
+  it("compresses a video to the upload limit before sending it", async () => {
+    video.calls.length = 0;
+    const { uploads } = openPicker(() => ({ status: 500 }));
+    const big = new File([new Uint8Array(1)], "Liburan.mp4", { type: "video/mp4" });
+    Object.defineProperty(big, "size", { value: 30 * 1024 * 1024 });
+    pick(big);
+
+    expect((await screen.findByLabelText("Judul Liburan.mp4") as HTMLInputElement).value).toBe("Liburan");
+    fireEvent.click(screen.getByRole("button", { name: "Unggah 1 File ke Server" }));
+    await waitFor(() => expect(uploads()).toHaveLength(1));
+    expect(video.calls).toEqual([{ name: "Liburan.mp4", target: Math.floor(4.4 * 1024 * 1024) }]);
+    expect(sentName(uploads()[0])).toBe("kecil.mp4");
   });
 });

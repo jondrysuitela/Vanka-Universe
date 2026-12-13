@@ -6,6 +6,7 @@ import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/ui/ToastProvider";
 import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import { compressForUpload } from "@/lib/media/compress";
+import { MAX_SOURCE_VIDEO_BYTES, compressVideoToFit } from "@/lib/media/compress-video";
 import { titleFromFileName } from "@/lib/media/file-title";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 import {
@@ -106,11 +107,12 @@ function validateUploadFile(file: File): { kind: UploadKind } | { error: string 
       error: "Tipe file tidak didukung. Gunakan gambar JPEG, PNG, WebP, GIF, atau video MP4.",
     };
   }
-  const limit = entry.kind === "image" ? UPLOAD_MAX_IMAGE : UPLOAD_MAX_VIDEO;
+  // A bigger video is compressed to fit before it is uploaded.
+  const limit = entry.kind === "image" ? UPLOAD_MAX_IMAGE : MAX_SOURCE_VIDEO_BYTES;
   if (file.size > limit) {
     return {
       error: `Ukuran file terlalu besar (${uploadFormatBytes(file.size)}). Maksimal ${
-        entry.kind === "image" ? "10 MB untuk gambar" : "50 MB untuk video"
+        entry.kind === "image" ? "10 MB untuk gambar" : "1 GB untuk video"
       }.`,
     };
   }
@@ -167,6 +169,8 @@ export default function AdminArchiveGallery() {
     done: number;
     total: number;
     name: string;
+    /** Set while a video is being compressed, 0–100. */
+    compressing?: number;
   } | null>(null);
   const uploadObjectUrls = useRef(new Set<string>());
 
@@ -342,10 +346,16 @@ export default function AdminArchiveGallery() {
   async function uploadOne(selected: SelectedUpload): Promise<string> {
     let uploadStage: "compress" | "prepare" | "r2" | "verify" = "compress";
     try {
-      const shrunk = await compressForUpload(
-        selected.uploadFile ?? selected.file,
-        selected.kind,
-      );
+      const source =
+        selected.kind === "video"
+          ? await compressVideoToFit(selected.file, UPLOAD_MAX_VIDEO, (fraction) =>
+              setUploadProgress((current) =>
+                current ? { ...current, compressing: Math.round(fraction * 100) } : current,
+              ),
+            )
+          : (selected.uploadFile ?? selected.file);
+      setUploadProgress((current) => (current ? { ...current, compressing: undefined } : current));
+      const shrunk = await compressForUpload(source, selected.kind);
       if (shrunk.file.size > UPLOAD_MAX_IMAGE && selected.kind === "image") {
         throw new Error("Ukuran foto hasil crop masih melebihi 10 MB.");
       }
@@ -687,8 +697,8 @@ export default function AdminArchiveGallery() {
             <p className="text-xs text-[#fdf3d8]/60">
               File ini masuk pool <span className="text-[#a8e6cf]">Arsip Ibu</span> — tidak pernah
               otomatis muncul di galeri pengalaman ulang tahun. Gambar (JPEG/PNG/WebP/GIF) maks 10
-              MB · Video MP4 maks 50 MB. Foto JPEG, PNG, dan WebP bisa di-crop ke rasio scrapbook
-              4:5 sebelum upload.
+              MB · Video MP4 maks 50 MB; video yang lebih besar dikompres otomatis dulu di
+              browser. Foto JPEG, PNG, dan WebP bisa di-crop ke rasio scrapbook 4:5 sebelum upload.
             </p>
           </div>
 
@@ -716,7 +726,9 @@ export default function AdminArchiveGallery() {
 
           {uploadProgress && (
             <p role="status" className="text-sm text-[#a8e6cf]">
-              Mengunggah {uploadProgress.done + 1} dari {uploadProgress.total}: {uploadProgress.name}
+              {uploadProgress.compressing !== undefined
+                ? `Mengompres video ${uploadProgress.compressing}% (${uploadProgress.done + 1} dari ${uploadProgress.total}): ${uploadProgress.name}`
+                : `Mengunggah ${uploadProgress.done + 1} dari ${uploadProgress.total}: ${uploadProgress.name}`}
             </p>
           )}
 

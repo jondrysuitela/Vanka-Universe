@@ -17,6 +17,7 @@ import {
   compressForUpload,
   readIntoMemory,
 } from "@/lib/media/compress";
+import { MAX_SOURCE_VIDEO_BYTES, compressVideoToFit } from "@/lib/media/compress-video";
 import { createScrapbookCrop, detectCropPosition } from "@/lib/media/crop-image";
 import { MEDIA_TITLE_MAX, titleFromFileName } from "@/lib/media/file-title";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
@@ -35,8 +36,8 @@ import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCroppe
 type MediaKind = "image" | "video";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-// Videos are sent as they are, so the hosting request limit applies to them.
-const MAX_VIDEO_BYTES = MAX_FUNCTION_UPLOAD_BYTES;
+// A video above the hosting request limit is compressed to fit before upload.
+const MAX_VIDEO_BYTES = MAX_SOURCE_VIDEO_BYTES;
 
 /**
  * Client-side pre-checks — an early convenience filter, NOT a security
@@ -115,7 +116,7 @@ function validateFile(file: File): { kind: MediaKind } | { error: string } {
   if (file.size > limit) {
     return {
       error: `Ukuran file terlalu besar (${formatBytes(file.size)}). Maksimal ${
-        entry.kind === "image" ? "10 MB untuk gambar" : `${formatBytes(MAX_VIDEO_BYTES)} untuk video`
+        entry.kind === "image" ? "10 MB untuk gambar" : "1 GB untuk video"
       }.`,
     };
   }
@@ -178,7 +179,12 @@ export default function AdminMediaPage() {
   const [listError, setListError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+    /** Set while a video is being compressed, 0–100. */
+    compressing?: number;
+  } | null>(null);
 
   const { showToast } = useToast();
 
@@ -292,7 +298,16 @@ export default function AdminMediaPage() {
       // Shrink photos in the browser first: a camera-sized JPEG becomes a
       // modest, still-sharp file, so every grid that renders it stays light.
       // Videos and GIFs pass through unchanged (see `lib/media/compress.ts`).
-      const shrunk = await compressForUpload(item.uploadFile ?? item.file, item.kind);
+      const source =
+        item.kind === "video"
+          ? await compressVideoToFit(item.file, MAX_FUNCTION_UPLOAD_BYTES, (fraction) =>
+              setProgress((current) =>
+                current ? { ...current, compressing: Math.round(fraction * 100) } : current,
+              ),
+            )
+          : (item.uploadFile ?? item.file);
+      setProgress((current) => (current ? { ...current, compressing: undefined } : current));
+      const shrunk = await compressForUpload(source, item.kind);
       if (shrunk.file.size > MAX_IMAGE_BYTES && item.kind === "image") {
         throw new Error("Ukuran foto hasil crop masih melebihi 10 MB.");
       }
@@ -506,7 +521,8 @@ export default function AdminMediaPage() {
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-display tracking-wider text-[#fdf3d8]">Pilih File Media</h2>
             <p className="text-xs text-[#fdf3d8]/60">
-              Gambar (JPEG, PNG, WebP, GIF) maks 10 MB · Video MP4 maks {formatBytes(MAX_VIDEO_BYTES)}. Tipe nyata diperiksa
+              Gambar (JPEG, PNG, WebP, GIF) maks 10 MB · Video MP4 di atas{" "}
+              {formatBytes(MAX_FUNCTION_UPLOAD_BYTES)} dikompres otomatis dulu di browser. Tipe nyata diperiksa
               ulang oleh server sebelum disimpan. Pilih beberapa file sekaligus; foto JPEG, PNG, dan
               WebP otomatis di-crop ke rasio scrapbook 4:5 dan bisa diatur ulang sebelum upload.
             </p>
@@ -657,7 +673,9 @@ export default function AdminMediaPage() {
                 className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] px-6 py-2.5 text-sm font-semibold text-[#050814] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a] disabled:opacity-50"
               >
                 {saving
-                  ? `Mengunggah ${(progress?.done ?? 0) + 1}/${progress?.total ?? selected.length}…`
+                  ? progress?.compressing !== undefined
+                    ? `Mengompres video ${progress.compressing}% (${progress.done + 1}/${progress.total})…`
+                    : `Mengunggah ${(progress?.done ?? 0) + 1}/${progress?.total ?? selected.length}…`
                   : `Unggah ${selected.length} File ke Server`}
               </button>
             )}
