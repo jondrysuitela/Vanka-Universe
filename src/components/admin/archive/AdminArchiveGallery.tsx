@@ -8,6 +8,7 @@ import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import { compressForUpload } from "@/lib/media/compress";
 import { MAX_SOURCE_VIDEO_BYTES, compressVideoToFit } from "@/lib/media/compress-video";
 import { titleFromFileName } from "@/lib/media/file-title";
+import MediaPreview from "@/components/admin/media/MediaPreview";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 import {
   EMPTY_GALLERY_STATE,
@@ -614,10 +615,6 @@ export default function AdminArchiveGallery() {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-display tracking-wider text-[#fdf3d8]">Galeri Arsip Ibu</h2>
-          <p className="text-sm text-[#fdf3d8]/70 mt-1">
-            Video pembuka, video kenangan, dan foto. Unggahan dan setiap perubahan susunan
-            tersimpan otomatis ke server.
-          </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
@@ -663,10 +660,10 @@ export default function AdminArchiveGallery() {
         <p
           role="status"
           data-testid="gallery-autosave"
-          className={`rounded-lg border px-4 py-3 text-xs ${
+          className={`text-xs ${
             autoSave.status === "error"
-              ? "border-red-400/40 bg-red-500/10 text-red-100"
-              : "border-white/10 bg-white/5 text-[#fdf3d8]/75"
+              ? "rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-red-100"
+              : "-mt-3 text-[#fdf3d8]/55"
           }`}
         >
           {autoSaveLabel(autoSave.status, dirty)}
@@ -858,169 +855,172 @@ export default function AdminArchiveGallery() {
       )}
 
       {/* ------------------------------------------------------ intro video */}
-      <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-6 space-y-4">
+      <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-5 space-y-4">
         <h3 className="font-display text-lg text-[#fdf3d8]">Video Pembuka</h3>
 
-        {introMedia ? (
-          <div className="space-y-3">
-            <div className="rounded-xl overflow-hidden bg-black/40">
-              <video
-                src={`/api/media/${introMedia.id}`}
-                controls
-                preload="metadata"
-                aria-label={`Video pembuka: ${introMedia.name}`}
-                className="max-h-72 w-full object-contain"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-sm text-[#fdf3d8]/85">
-              <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-100">
-                Video pembuka terpilih
-              </span>
-              <span className="break-all">{introMedia.name}</span>
-              <button
-                type="button"
-                onClick={() => handleSetIntro(null)}
-                className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-[#fdf3d8]/90 hover:bg-white/5"
-              >
-                Hapus video pembuka
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-[#fdf3d8]/70">
-            Belum ada video pembuka dipilih. Bila dibiarkan kosong, pengalaman akan langsung ke
-            galeri.
-          </p>
-        )}
-
         {videos.length === 0 ? (
-          <p className="text-xs text-[#fdf3d8]/60">
-            Belum ada video arsip tersimpan. Unggah video MP4 lewat tombol{" "}
-            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini.
+          <p className="text-sm text-[#fdf3d8]/60">
+            Belum ada video arsip. Tanpa video pembuka, pengunjung langsung masuk ke galeri.
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {videos.map((video) => (
-              <li
-                key={video.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5"
-              >
-                <span className="truncate text-sm text-[#fdf3d8]/85" title={video.name}>
-                  {video.name}
-                </span>
-                <button
-                  type="button"
-                  disabled={gallery.introMediaId === video.id}
-                  onClick={() => handleSetIntro(video.id)}
-                  className="shrink-0 rounded-lg border border-[#f6d77a]/40 px-3 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-45"
-                >
-                  {gallery.introMediaId === video.id ? "Terpilih" : "Jadikan pembuka"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <div className="grid gap-4 md:grid-cols-[minmax(0,260px)_1fr]">
+            <div className="space-y-2">
+              {introMedia ? (
+                <>
+                  <div className="overflow-hidden rounded-xl">
+                    <MediaPreview
+                      id={introMedia.id}
+                      kind="video"
+                      label={`Video pembuka: ${introMedia.name}`}
+                      className="aspect-video"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs text-[#fdf3d8]/70" title={introMedia.name}>
+                      {introMedia.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSetIntro(null)}
+                      className="shrink-0 rounded-lg border border-white/15 px-2.5 py-1 text-xs text-[#fdf3d8]/80 hover:bg-white/5"
+                    >
+                      Lepas
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-white/15 px-4 text-center text-xs text-[#fdf3d8]/55">
+                  Belum dipilih — pengunjung langsung masuk ke galeri.
+                </div>
+              )}
+            </div>
 
-      {/* ---------------------------------------------------- video picker */}
-      <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-6 space-y-4">
-        <h3 className="font-display text-lg text-[#fdf3d8]">Tambah Video Kenangan</h3>
-        {videos.length === 0 ? (
-          <p className="text-sm text-[#fdf3d8]/70">
-            Belum ada video arsip di server. Unggah video MP4 untuk menambahkannya ke galeri.
-          </p>
-        ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {videos.map((video) => {
-              const used = isMediaUsed(gallery, video.id);
-              return (
-                <li key={video.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/5">
-                  <video
-                    src={`/api/media/${video.id}`}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    aria-label={`Pratinjau ${video.name}`}
-                    className="aspect-video w-full bg-black object-contain"
-                  />
-                  <div className="flex items-center justify-between gap-3 p-3">
-                    <span className="min-w-0 truncate text-sm text-[#fdf3d8]/85" title={video.name}>
+            <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+              {videos.map((video) => {
+                const chosen = gallery.introMediaId === video.id;
+                return (
+                  <li
+                    key={video.id}
+                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ${
+                      chosen ? "border-[#f6d77a]/40 bg-[#f6d77a]/10" : "border-white/10 bg-white/5"
+                    }`}
+                  >
+                    <span className="truncate text-sm text-[#fdf3d8]/85" title={video.name}>
                       {video.name}
                     </span>
                     <button
                       type="button"
-                      disabled={used}
-                      onClick={() => handleAddVideo(video)}
-                      className="shrink-0 rounded-lg border border-[#f6d77a]/40 px-3 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-45"
+                      disabled={chosen}
+                      onClick={() => handleSetIntro(video.id)}
+                      className="shrink-0 rounded-lg border border-[#f6d77a]/40 px-2.5 py-1 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:border-transparent disabled:opacity-70"
                     >
-                      {used ? "Sudah dipakai" : "Tambah ke galeri"}
+                      {chosen ? "Terpilih" : "Jadikan pembuka"}
                     </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </section>
 
-      {/* ---------------------------------------------------- photo picker */}
-      <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-6 space-y-4">
-        <h3 className="font-display text-lg text-[#fdf3d8]">Tambah Foto ke Galeri</h3>
-        {images.length === 0 ? (
-          <p className="text-xs text-[#fdf3d8]/60">
-            Belum ada foto arsip tersimpan. Unggah foto lewat tombol{" "}
-            <span className="text-[#a8e6cf]">Tambah Media Arsip</span> di halaman ini.
-          </p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {images.map((image) => {
-              const used = isMediaUsed(gallery, image.id);
-              return (
-                <li
-                  key={image.id}
-                  className="rounded-xl border border-white/10 bg-white/5 overflow-hidden"
-                >
-                  <div className="aspect-square bg-black/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/media/${image.id}`}
-                      alt={image.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="p-2 space-y-2">
-                    <p className="truncate text-xs text-[#fdf3d8]/80" title={image.name}>
-                      {image.name}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={used}
-                      onClick={() => handleAddPhoto(image)}
-                      className="w-full rounded-lg border border-[#f6d77a]/40 px-2 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-45"
+      {/* ------------------------------------------- pick from archive media */}
+      {(videos.length > 0 || images.length > 0) && (
+        <details className="group rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="font-display text-lg text-[#fdf3d8]">Pilih dari Media Arsip</span>
+              <span className="ml-2 text-xs text-[#fdf3d8]/55">
+                {videos.length} video · {images.length} foto
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="text-[#fdf3d8]/60 transition-transform group-open:rotate-180"
+            >
+              ▾
+            </span>
+          </summary>
+
+          <div className="space-y-5 border-t border-white/10 px-5 py-4">
+            <p className="text-xs text-[#fdf3d8]/55">
+              File yang baru diunggah sudah otomatis masuk galeri. Pakai ini untuk memasukkan lagi
+              file yang pernah dihapus dari galeri.
+            </p>
+
+            {videos.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {videos.map((video) => {
+                  const used = isMediaUsed(gallery, video.id);
+                  return (
+                    <li
+                      key={video.id}
+                      className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5"
                     >
-                      {used ? "Sudah dipakai" : "Tambah"}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                      <MediaPreview
+                        id={video.id}
+                        kind="video"
+                        label={`Pratinjau ${video.name}`}
+                        className="aspect-video"
+                      />
+                      <div className="flex flex-1 flex-col gap-2 p-2">
+                        <p className="truncate text-xs text-[#fdf3d8]/80" title={video.name}>
+                          {video.name}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={used}
+                          onClick={() => handleAddVideo(video)}
+                          className="mt-auto w-full rounded-lg border border-[#f6d77a]/40 px-2 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-45"
+                        >
+                          {used ? "Sudah dipakai" : "Tambah ke galeri"}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {images.length > 0 && (
+              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                {images.map((image) => {
+                  const used = isMediaUsed(gallery, image.id);
+                  return (
+                    <li
+                      key={image.id}
+                      className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5"
+                    >
+                      <MediaPreview id={image.id} kind="image" label={image.name} />
+                      <div className="flex flex-1 flex-col gap-2 p-2">
+                        <p className="truncate text-xs text-[#fdf3d8]/80" title={image.name}>
+                          {image.name}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={used}
+                          onClick={() => handleAddPhoto(image)}
+                          className="mt-auto w-full rounded-lg border border-[#f6d77a]/40 px-2 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 disabled:opacity-45"
+                        >
+                          {used ? "Sudah dipakai" : "Tambah"}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
 
       {/* ------------------------------------------------------- gallery list */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-lg text-[#fdf3d8]">
-            Galeri Video ({gallery.videos.length}) · Foto ({gallery.photos.length})
-          </h3>
-          {gallery.videos.length > 0 && (
-            <p className="text-xs text-[#fdf3d8]/60">
-              Urutan video: {gallery.videos.map((_, i) => `${i + 1}`).join(" · ")}
-            </p>
-          )}
+          <h3 className="font-display text-lg text-[#fdf3d8]">Isi Galeri</h3>
+          <p className="text-xs text-[#fdf3d8]/60">
+            {gallery.videos.length} video · {gallery.photos.length} foto
+          </p>
         </div>
         {emptyTitles > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#f6d77a]/25 bg-[#f6d77a]/5 px-4 py-3">
@@ -1044,20 +1044,22 @@ export default function AdminArchiveGallery() {
         ) : (
           <>
           {gallery.videos.length > 0 && (
-            <ol className="grid gap-5 sm:grid-cols-2">
+            <section className="space-y-3">
+            <h4 className="text-sm font-medium uppercase tracking-[0.2em] text-[#fdf3d8]/70">
+              Video Kenangan ({gallery.videos.length})
+            </h4>
+            <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {gallery.videos.map((video, index) => {
                 const media = mediaState.files.find((file) => file.id === video.mediaId);
                 return (
-                  <li key={video.mediaId} className="overflow-hidden rounded-xl border border-white/10 bg-[#0b1226]/80">
-                    <video
-                      src={`/api/media/${video.mediaId}`}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      aria-label={video.title || media?.name || "Video kenangan"}
-                      className="aspect-video w-full bg-black object-contain"
+                  <li key={video.mediaId} className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0b1226]/80">
+                    <MediaPreview
+                      id={video.mediaId}
+                      kind="video"
+                      label={video.title || media?.name || "Video kenangan"}
+                      className="aspect-video"
                     />
-                    <div className="space-y-3 p-4">
+                    <div className="flex flex-1 flex-col gap-2.5 p-3">
                       <p className="truncate text-xs text-[#fdf3d8]/55" title={media?.name}>{media?.name}</p>
                       <input
                         value={video.title}
@@ -1071,7 +1073,7 @@ export default function AdminArchiveGallery() {
                         onChange={(event) => setGallery(updateVideo(gallery, video.mediaId, { description: event.target.value }))}
                         placeholder="Cerita video ini…"
                         rows={2}
-                        className="w-full rounded-md border border-white/15 bg-white/5 px-3 py-2 text-sm text-[#f8fafc] placeholder:text-white/40"
+                        className="w-full resize-none rounded-md border border-white/15 bg-white/5 px-3 py-2 text-sm text-[#f8fafc] placeholder:text-white/40"
                       />
                       <label className="block text-xs text-[#fdf3d8]/70">
                         Tanggal kenangan (opsional)
@@ -1082,7 +1084,7 @@ export default function AdminArchiveGallery() {
                           className="mt-1 w-full rounded-md border border-white/15 bg-[#0b1226] px-3 py-2 text-sm text-[#f8fafc]"
                         />
                       </label>
-                      <div className="flex items-center justify-between">
+                      <div className="mt-auto flex items-center justify-between">
                         <div className="flex gap-2">
                           <button type="button" onClick={() => setGallery(moveVideo(gallery, index, -1))} disabled={index === 0} aria-label="Naikkan urutan video" className="rounded-md border border-white/20 px-3 py-1 text-xs disabled:opacity-40">↑</button>
                           <button type="button" onClick={() => setGallery(moveVideo(gallery, index, 1))} disabled={index === gallery.videos.length - 1} aria-label="Turunkan urutan video" className="rounded-md border border-white/20 px-3 py-1 text-xs disabled:opacity-40">↓</button>
@@ -1094,17 +1096,20 @@ export default function AdminArchiveGallery() {
                 );
               })}
             </ol>
+            </section>
           )}
           {gallery.photos.length > 0 && (
-          <section className="space-y-4">
-          <h4 className="font-display text-lg text-[#fdf3d8]">Foto Kenangan ({gallery.photos.length})</h4>
-          <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="space-y-3">
+          <h4 className="text-sm font-medium uppercase tracking-[0.2em] text-[#fdf3d8]/70">
+            Foto Kenangan ({gallery.photos.length})
+          </h4>
+          <ol className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {gallery.photos.map((photo, index) => {
               const media = mediaState.files.find((f) => f.id === photo.mediaId);
               return (
                 <li
                   key={photo.mediaId}
-                  className="rounded-[14px] bg-[#fdf6e3] p-3 pb-6 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.8)] ring-1 ring-black/5"
+                  className="flex flex-col rounded-[14px] bg-[#fdf6e3] p-2.5 pb-3 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.8)] ring-1 ring-black/5"
                 >
                   <div className="aspect-square overflow-hidden rounded-[6px] bg-black/10">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1116,11 +1121,11 @@ export default function AdminArchiveGallery() {
                       className="h-full w-full object-cover"
                     />
                   </div>
-                  <p className="mt-3 text-center text-[11px] uppercase tracking-[0.25em] text-[#7a6a4a]">
+                  <p className="mt-2 text-center text-[11px] uppercase tracking-[0.25em] text-[#7a6a4a]">
                     #{index + 1}
                   </p>
 
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-2 space-y-2">
                     <input
                       value={photo.title}
                       onChange={(e) => setGallery(updatePhoto(gallery, photo.mediaId, { title: e.target.value }))}
@@ -1134,8 +1139,8 @@ export default function AdminArchiveGallery() {
                         setGallery(updatePhoto(gallery, photo.mediaId, { description: e.target.value }))
                       }
                       placeholder="Cerita foto ini…"
-                      rows={3}
-                      className="w-full rounded-md border border-[#d8c9a3] bg-white/70 px-3 py-2 text-sm leading-relaxed text-[#3d3020]"
+                      rows={2}
+                      className="w-full resize-none rounded-md border border-[#d8c9a3] bg-white/70 px-3 py-2 text-sm leading-relaxed text-[#3d3020]"
                     />
                     <label className="block text-[11px] text-[#7a6a4a]">
                       Tanggal kenangan (opsional)
@@ -1152,8 +1157,8 @@ export default function AdminArchiveGallery() {
                     </label>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <div className="flex gap-2">
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                    <div className="flex gap-1.5">
                       <button
                         type="button"
                         onClick={() => setGallery(movePhoto(gallery, index, -1))}
@@ -1176,9 +1181,10 @@ export default function AdminArchiveGallery() {
                     <button
                       type="button"
                       onClick={() => setPendingRemove(photo.mediaId)}
-                      className="rounded-md border border-red-400/50 px-3 py-1 text-xs text-red-700 hover:bg-red-500/10"
+                      aria-label="Hapus dari galeri"
+                      className="rounded-md border border-red-400/50 px-2.5 py-1 text-xs text-red-700 hover:bg-red-500/10"
                     >
-                      Hapus dari galeri
+                      Hapus
                     </button>
                   </div>
                 </li>

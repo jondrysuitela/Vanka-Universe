@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/admin/ui/ToastProvider";
 import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
+import MediaPreview from "@/components/admin/media/MediaPreview";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 
 /**
@@ -205,7 +206,7 @@ export default function AdminContentPage() {
       <div>
         <h1 className="text-3xl font-display tracking-widest text-[#fdf3d8]">Editor Konten</h1>
         <p className="text-sm text-[#fdf3d8]/70 mt-2">
-          Media terunggah dari Pustaka Media. Crop foto di sini mengganti file lama dan memperbarui semua pemakaiannya.
+          Ubah judul, tanggal, atau crop media yang sudah diunggah.
         </p>
       </div>
 
@@ -223,54 +224,35 @@ export default function AdminContentPage() {
           <p className="text-sm text-[#fdf3d8]/70">Unggah foto atau video melalui menu Pustaka Media agar muncul di sini.</p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
-            <div key={item.id} className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl overflow-hidden">
-              <div className="aspect-video bg-black/40 flex items-center justify-center">
-                {item.kind === "image" ? (
-                  // Private endpoint; next/image cannot attach the session cookie
-                  // through the optimizer, so <img> is used.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/media/${item.id}`}
-                    alt={item.title ?? item.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <video
-                    src={`/api/media/${item.id}`}
-                    controls
-                    preload="metadata"
-                    aria-label={item.title ?? item.name}
-                    className="h-full w-full object-contain"
-                  />
-                )}
-              </div>
-              <div className="p-4 space-y-2">
-                <h2 className="text-sm font-medium text-[#fdf3d8] break-all">
+            <div
+              key={item.id}
+              className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl"
+            >
+              <MediaPreview id={item.id} kind={item.kind} label={item.title ?? item.name} />
+              <div className="flex flex-1 flex-col gap-1 p-3">
+                <h2
+                  className="truncate text-sm font-medium text-[#fdf3d8]"
+                  title={item.title?.trim() ? item.title : item.name}
+                >
                   {item.title?.trim() ? item.title : item.name}
                 </h2>
-                {item.title?.trim() && <p className="text-xs text-[#fdf3d8]/50 break-all">{item.name}</p>}
-                <p className="text-xs text-[#fdf3d8]/60">
-                  {item.kind === "image" ? "Gambar" : "Video"} · {formatBytes(item.size)}
-                </p>
-                <p className="text-xs text-[#fdf3d8]/60">
-                  Tanggal pengambilan: {item.takenAt ?? "belum diisi"}
-                </p>
-                <p className="text-xs text-[#fdf3d8]/50">Diunggah: {formatDateTime(item.createdAt)}</p>
                 {item.description && (
-                  <p className="text-xs text-[#fdf3d8]/70 whitespace-pre-wrap">{item.description}</p>
+                  <p className="line-clamp-2 text-xs text-[#fdf3d8]/70">{item.description}</p>
                 )}
-                <div className="flex flex-wrap gap-2 pt-1">
+                <p className="text-xs text-[#fdf3d8]/50">
+                  {item.kind === "image" ? "Gambar" : "Video"} · {formatBytes(item.size)}
+                  {item.takenAt ? ` · ${item.takenAt}` : ""}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                   {item.kind === "image" && ["image/jpeg", "image/png", "image/webp"].includes(item.mime) && (
                     <button
                       type="button"
                       onClick={() => void openCrop(item)}
                       disabled={cropLoadingId !== null}
                       title="Mengganti foto ini akan memperbarui semua galeri dan thumbnail yang memakainya."
-                      className="rounded-lg border border-[#e9c67c]/40 px-4 py-2 text-xs text-[#f6e3b2] hover:bg-[#e9c67c]/10 transition-colors disabled:opacity-50"
+                      className="rounded-lg border border-[#e9c67c]/40 px-2.5 py-1.5 text-xs text-[#f6e3b2] hover:bg-[#e9c67c]/10 transition-colors disabled:opacity-50"
                     >
                       {cropLoadingId === item.id ? "Memuat foto…" : "Crop & ganti"}
                     </button>
@@ -278,7 +260,7 @@ export default function AdminContentPage() {
                   <button
                     type="button"
                     onClick={() => openEdit(item)}
-                    className="rounded-lg border border-white/15 px-4 py-2 text-xs text-[#fdf3d8]/90 hover:bg-white/5 transition-colors"
+                    className="rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-[#fdf3d8]/90 hover:bg-white/5 transition-colors"
                   >
                     Edit
                   </button>
@@ -288,7 +270,7 @@ export default function AdminContentPage() {
                       setDeleting(item);
                       setDeleteError(null);
                     }}
-                    className="rounded-lg border border-red-400/40 px-4 py-2 text-xs text-red-200 hover:bg-red-500/10 transition-colors"
+                    className="rounded-lg border border-red-400/40 px-2.5 py-1.5 text-xs text-red-200 hover:bg-red-500/10 transition-colors"
                   >
                     Hapus
                   </button>

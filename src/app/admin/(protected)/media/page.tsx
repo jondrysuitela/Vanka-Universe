@@ -20,6 +20,7 @@ import {
 import { MAX_SOURCE_VIDEO_BYTES, compressVideoToFit } from "@/lib/media/compress-video";
 import { createScrapbookCrop, detectCropPosition } from "@/lib/media/crop-image";
 import { MEDIA_TITLE_MAX, titleFromFileName } from "@/lib/media/file-title";
+import MediaPreview from "@/components/admin/media/MediaPreview";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 
 /**
@@ -501,9 +502,7 @@ export default function AdminMediaPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-display tracking-widest text-[#fdf3d8]">Pustaka Media</h1>
-          <p className="text-sm text-[#fdf3d8]/70 mt-2">
-            *(Penyimpanan privat (Vercel + Cloudflare R2) — berkas tidak pernah masuk `public/`)*
-          </p>
+          <p className="text-sm text-[#fdf3d8]/70 mt-2">Foto dan video untuk pengalaman ulang tahun.</p>
         </div>
         <button
           type="button"
@@ -695,9 +694,6 @@ export default function AdminMediaPage() {
         <h2 className="text-xl font-display tracking-wider text-[#fdf3d8]">
           Media Tersimpan
         </h2>
-        <p className="text-xs text-[#fdf3d8]/60">
-          Media arsip private tidak tampil di sini; kelola di halaman Arsip Privat.
-        </p>
         {listError ? (
           <p className="rounded-2xl border border-white/10 bg-[#0b1226]/70 px-6 py-4 text-sm text-[#fdf3d8]/70 backdrop-blur-xl">
             {listError}
@@ -707,57 +703,33 @@ export default function AdminMediaPage() {
             Belum ada media tersimpan.
           </p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {saved.map((item) => (
               <div
                 key={item.id}
-                className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl overflow-hidden"
+                className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl"
               >
-                <div className="aspect-video bg-black/40 flex items-center justify-center">
-                  {item.kind === "image" ? (
-                    // Private endpoint; next/image cannot attach the session
-                    // cookie through the optimizer, so <img> is used. The card
-                    // decodes/renders at its own size (no `sizes`-less full
-                    // resolution paint) and is lazy so a long library does not
-                    // download everything at once.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/media/${item.id}`}
-                      alt={item.title?.trim() || item.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <video
-                      src={`/api/media/${item.id}`}
-                      controls
-                      preload="metadata"
-                      aria-label={item.name}
-                      className="h-full w-full object-contain"
-                    />
-                  )}
-                </div>
-                <div className="p-4 space-y-1">
-                  <h3 className="text-sm font-medium text-[#fdf3d8] break-all">
+                <MediaPreview
+                  id={item.id}
+                  kind={item.kind}
+                  label={item.title?.trim() || item.name}
+                />
+                <div className="flex flex-1 flex-col gap-1 p-3">
+                  <h3
+                    className="truncate text-sm font-medium text-[#fdf3d8]"
+                    title={item.title?.trim() || item.name}
+                  >
                     {item.title?.trim() || item.name}
                   </h3>
-                  {item.title?.trim() && item.name !== item.title?.trim() && (
-                    <p className="text-xs text-[#fdf3d8]/50 break-all">{item.name}</p>
-                  )}
                   {item.description?.trim() && (
-                    <p className="text-xs text-[#fdf3d8]/75 leading-relaxed break-words">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-[#fdf3d8]/70">
                       {item.description.trim()}
                     </p>
                   )}
-                  <p className="text-xs text-[#fdf3d8]/60">
+                  <p className="text-xs text-[#fdf3d8]/50">
                     {item.kind === "image" ? "Gambar" : "Video"} · {formatBytes(item.size)}
                   </p>
-                  <p className="text-xs text-emerald-300/80">
-                    Tersimpan aman (R2) · Pool{" "}
-                    {item.collection === "archive" ? "Arsip Ibu" : "Ulang Tahun"}
-                  </p>
-                  <div className="pt-2">
+                  <div className="mt-auto pt-2">
                     <ThumbnailButton item={item} onSet={requestThumbnail} />
                   </div>
                 </div>

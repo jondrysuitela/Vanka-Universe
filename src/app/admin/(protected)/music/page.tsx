@@ -248,10 +248,7 @@ export default function AdminMusicPage() {
       <div>
         <h1 className="text-3xl font-display tracking-widest text-[#fdf3d8]">Musik Ulang Tahun</h1>
         <p className="mt-2 text-sm text-[#fdf3d8]/70">
-          Satu lagu per edisi. Lagu berbunyi otomatis saat pengunjung membuka kotak
-          hadiah. Selama lagu belum <strong>ditayangkan</strong>, pengalaman publik
-          tetap memakai lagu bawaan — jadi mengunggah file tidak langsung mengubah
-          apa yang didengar pengunjung.
+          Satu lagu per edisi. Sebelum ditayangkan, pengunjung tetap mendengar lagu bawaan.
         </p>
       </div>
 
@@ -265,6 +262,48 @@ export default function AdminMusicPage() {
             const entry = byYear.get(edition.year);
             const busy = busyYear === edition.year;
             const published = entry?.publishedAt != null && entry?.mediaId != null;
+            const fileInput = (
+              <input
+                ref={(node) => {
+                  fileInputs.current[edition.year] = node;
+                }}
+                type="file"
+                accept={ACCEPT}
+                className="hidden"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadFor(edition.year, file);
+                }}
+              />
+            );
+
+            // An edition without its own song is one short row.
+            if (!entry?.mediaId) {
+              return (
+                <li
+                  key={edition.year}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-white/10 bg-[#0b1226]/50 px-4 py-3"
+                >
+                  <p className="w-28 shrink-0 text-xs uppercase tracking-[0.2em] text-[#f6d77a]">
+                    Usia {edition.age} · {edition.year}
+                  </p>
+                  <p className="min-w-0 flex-1 truncate text-sm text-[#fdf3d8]/85">
+                    {edition.title}
+                  </p>
+                  <span className="text-xs text-[#fdf3d8]/50">Lagu bawaan</span>
+                  {fileInput}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fileInputs.current[edition.year]?.click()}
+                    className="rounded-full border border-[#e9c67c]/45 px-3 py-1.5 text-xs font-medium text-[#f6e3b2] transition hover:border-[#e9c67c] disabled:opacity-50"
+                  >
+                    {busy ? "Mengunggah…" : "Unggah lagu"}
+                  </button>
+                </li>
+              );
+            }
 
             return (
               <li
@@ -292,98 +331,76 @@ export default function AdminMusicPage() {
                   </span>
                 </div>
 
-                <p className="mt-3 text-xs text-[#fdf3d8]/70">
-                  {entry?.displayName ? (
-                    <>
-                      File: <span className="text-[#fdf3d8]">{entry.displayName}</span>
-                    </>
-                  ) : (
-                    "Belum ada file lagu untuk edisi ini — pengalaman memakai lagu bawaan."
-                  )}
-                </p>
-
-                {entry?.mediaId && (
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <label
-                      htmlFor={`music-volume-${edition.year}`}
-                      className="text-xs text-[#fdf3d8]/70"
-                    >
-                      Volume:{" "}
-                      {Math.round(
-                        (volumeDrafts[edition.year] ?? entry.volume ?? MUSIC_VOLUME) * 100,
-                      )}
-                      %
-                    </label>
-                    <input
-                      id={`music-volume-${edition.year}`}
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.01"
-                      value={volumeDrafts[edition.year] ?? entry.volume ?? MUSIC_VOLUME}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setVolumeDrafts((drafts) => ({
-                          ...drafts,
-                          [edition.year]: Number(event.target.value),
-                        }))
-                      }
-                      className="accent-[#e9c67c]"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void saveVolume(edition.year)}
-                      className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#fdf3d8]/85 transition hover:border-white/45 disabled:opacity-50"
-                    >
-                      Simpan volume
-                    </button>
-                  </div>
+                {entry.displayName && (
+                  <p className="mt-3 text-xs text-[#fdf3d8]/70">
+                    File: <span className="text-[#fdf3d8]">{entry.displayName}</span>
+                  </p>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <label
+                    htmlFor={`music-volume-${edition.year}`}
+                    className="text-xs text-[#fdf3d8]/70"
+                  >
+                    Volume:{" "}
+                    {Math.round((volumeDrafts[edition.year] ?? entry.volume ?? MUSIC_VOLUME) * 100)}
+                    %
+                  </label>
                   <input
-                    ref={(node) => {
-                      fileInputs.current[edition.year] = node;
-                    }}
-                    type="file"
-                    accept={ACCEPT}
-                    className="hidden"
+                    id={`music-volume-${edition.year}`}
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={volumeDrafts[edition.year] ?? entry.volume ?? MUSIC_VOLUME}
                     disabled={busy}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void uploadFor(edition.year, file);
-                    }}
+                    onChange={(event) =>
+                      setVolumeDrafts((drafts) => ({
+                        ...drafts,
+                        [edition.year]: Number(event.target.value),
+                      }))
+                    }
+                    className="accent-[#e9c67c]"
                   />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void saveVolume(edition.year)}
+                    className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#fdf3d8]/85 transition hover:border-white/45 disabled:opacity-50"
+                  >
+                    Simpan volume
+                  </button>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {fileInput}
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => fileInputs.current[edition.year]?.click()}
                     className="rounded-full border border-[#e9c67c]/45 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#f6e3b2] transition hover:border-[#e9c67c] disabled:opacity-50"
                   >
-                    {entry?.mediaId ? "Ganti lagu" : "Unggah lagu"}
+                    Ganti lagu
                   </button>
 
-                  {entry?.mediaId && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setPublished(edition.year, !published)}
-                        className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#fdf3d8]/85 transition hover:border-white/45 disabled:opacity-50"
-                      >
-                        {published ? "Tarik dari publik" : "Tayangkan"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => removeSong(edition.year)}
-                        className="rounded-full border border-red-400/30 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-red-200/80 transition hover:border-red-400/60 disabled:opacity-50"
-                      >
-                        Hapus
-                      </button>
-                    </>
-                  )}
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setPublished(edition.year, !published)}
+                      className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#fdf3d8]/85 transition hover:border-white/45 disabled:opacity-50"
+                    >
+                      {published ? "Tarik dari publik" : "Tayangkan"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => removeSong(edition.year)}
+                      className="rounded-full border border-red-400/30 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-red-200/80 transition hover:border-red-400/60 disabled:opacity-50"
+                    >
+                      Hapus
+                    </button>
+                  </>
 
                   {busy && <span className="text-xs text-[#fdf3d8]/60">Memproses…</span>}
                 </div>
@@ -392,12 +409,6 @@ export default function AdminMusicPage() {
           })}
         </ul>
       )}
-
-      <p className="text-xs text-[#fdf3d8]/50">
-        Catatan: memasang lagu memerlukan tabel <code>birthday_music</code> (migrasi
-        4G.46). Sebelum migrasi dijalankan, halaman ini menampilkan semua edisi
-        sebagai “Lagu bawaan”.
-      </p>
     </div>
   );
 }

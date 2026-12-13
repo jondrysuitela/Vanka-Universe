@@ -125,25 +125,26 @@ export default function AdminArchivePage() {
       <div>
         <h1 className="text-3xl font-display tracking-widest text-[#fdf3d8]">Arsip Privat</h1>
         <p className="text-sm text-[#fdf3d8]/70 mt-2">
-          Arsip privat “Tentang Ibumu” — terpisah dari arsip ulang tahun publik, tidak dipublikasikan otomatis.
+          Arsip “Tentang Ibumu”, hanya bisa dibuka dengan PIN.
         </p>
-        <p
-          role="status"
-          className={`mt-3 rounded-lg border px-4 py-3 text-xs ${
-            statusNote.tone === "error"
-              ? "border-red-400/40 bg-red-500/10 text-red-100"
-              : statusNote.tone === "warn"
-                ? "border-amber-300/40 bg-amber-400/10 text-amber-100"
-                : "border-[#f6d77a]/30 bg-[#f6d77a]/10 text-[#fdf3d8]/80"
-          }`}
-        >
-          {statusNote.text}
-        </p>
+        {/* Only a problem with the server is worth a banner. */}
+        {statusNote.tone !== "info" && (
+          <p
+            role="status"
+            className={`mt-3 rounded-lg border px-4 py-3 text-xs ${
+              statusNote.tone === "error"
+                ? "border-red-400/40 bg-red-500/10 text-red-100"
+                : "border-amber-300/40 bg-amber-400/10 text-amber-100"
+            }`}
+          >
+            {statusNote.text}
+          </p>
+        )}
       </div>
 
       <div>
         <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-6 space-y-4">
-          <h2 className="text-lg font-display text-[#fdf3d8]">Draf Lokal Arsip</h2>
+          <h2 className="text-lg font-display text-[#fdf3d8]">Judul &amp; Narasi</h2>
 
           <div>
             <label htmlFor="archive-title" className="text-sm text-[#fdf3d8]/80">
@@ -168,7 +169,7 @@ export default function AdminArchivePage() {
               onChange={(e) => update({ narrative: e.target.value })}
               rows={7}
               className="mt-2 w-full rounded-lg bg-transparent border border-white/15 px-4 py-2.5 text-sm leading-relaxed text-[#f8fafc] focus:outline-none focus:ring-1 focus:ring-[#f6d77a]/40"
-              placeholder="Tulis narasi pada draf lokal ini…"
+              placeholder="Tulis narasi…"
             />
             <p className="text-xs text-[#fdf3d8]/55 mt-1">Pisahkan paragraf dengan baris kosong.</p>
           </div>
@@ -183,11 +184,17 @@ export default function AdminArchivePage() {
           </div>
 
           {(recon.diverged || recon.serverOnly) && serverArchive && (
-            <div className="rounded-xl border border-red-400/40 bg-red-500/10 p-4 space-y-3">
-              <p className="text-xs text-red-100">
+            <div
+              className={`rounded-xl border p-4 space-y-3 ${
+                recon.diverged
+                  ? "border-red-400/40 bg-red-500/10"
+                  : "border-white/10 bg-white/5"
+              }`}
+            >
+              <p className={`text-xs ${recon.diverged ? "text-red-100" : "text-[#fdf3d8]/80"}`}>
                 {recon.diverged
                   ? "Draf lokal dan versi server untuk arsip ini BERBEDA. Tidak ada yang dipilih otomatis — pilih salah satu secara sadar."
-                  : "Tidak ada draf lokal untuk arsip ini, tetapi ada versi tersimpan di server."}
+                  : "Versi yang tersimpan di server belum dimuat ke editor ini."}
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
@@ -212,15 +219,14 @@ export default function AdminArchivePage() {
           <p
             role="status"
             data-testid="archive-autosave"
-            className={`rounded-lg border px-4 py-3 text-xs ${
+            className={`text-xs ${
               autoSave.status === "error"
-                ? "border-red-400/40 bg-red-500/10 text-red-100"
-                : "border-[#f6d77a]/30 bg-[#f6d77a]/10 text-[#fdf3d8]/80"
+                ? "rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-red-100"
+                : "text-[#fdf3d8]/55"
             }`}
           >
-            {autoSaveLabel(autoSave.status, edited)} Draf juga selalu tersimpan di browser ini.
+            {autoSaveLabel(autoSave.status, edited)}
           </p>
-
         </section>
       </div>
 

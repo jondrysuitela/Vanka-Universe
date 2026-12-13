@@ -14,7 +14,7 @@ import {
 
 /** Read-only labels for the annual theme catalog. */
 const READINESS_LABEL: Record<ThemeReadiness, string> = {
-  implemented: "Sudah Diimplementasikan",
+  implemented: "Sudah jadi",
   concept: "Konsep",
 };
 
@@ -29,16 +29,14 @@ export default function AdminThemesPage() {
           Katalog Tema Tahunan
         </h1>
         <p className="text-sm text-[#fdf3d8]/70 mt-2">
-          Katalog metadata read-only untuk {BIRTHDAY_THEMES.length} tema ulang tahun (usia 1–17),
-          dibaca langsung dari registry. {concept} tema masih konsep — belum menjadi pengalaman
-          visual yang berfungsi. Data ini tidak disimpan di server.
+          {BIRTHDAY_THEMES.length} tema ulang tahun, satu untuk setiap usia 1–17.
         </p>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-[#0b1226]/70 backdrop-blur-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#fdf3d8]/70">
           <span className="rounded-full border border-[#7fe3a1]/40 bg-[#7fe3a1]/10 px-3 py-1 text-[#b6f5cd]">
-            {implemented} Sudah Diimplementasikan
+            {implemented} Sudah jadi
           </span>
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">
             {concept} Konsep
@@ -47,15 +45,16 @@ export default function AdminThemesPage() {
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {BIRTHDAY_THEMES.map((theme) => (
-            <div key={theme.id} className="rounded-xl border border-white/10 bg-white/5 p-4 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-[#f6d77a]">Usia {theme.age}</p>
-                  <h2 className="mt-1 font-medium text-[#fdf3d8]">{theme.title}</h2>
-                  <p className="text-xs text-[#fdf3d8]/70 mt-0.5">{theme.subtitle}</p>
-                </div>
+            <div
+              key={theme.id}
+              className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs uppercase tracking-[0.25em] text-[#f6d77a]">
+                  Usia {theme.age}
+                </p>
                 <span
-                  className={`shrink-0 rounded-full border px-3 py-1 text-[0.65rem] uppercase tracking-[0.15em] ${
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[0.65rem] ${
                     theme.readiness === "implemented"
                       ? "border-[#7fe3a1]/40 bg-[#7fe3a1]/10 text-[#b6f5cd]"
                       : "border-white/15 bg-white/5 text-[#fdf3d8]/70"
@@ -65,20 +64,14 @@ export default function AdminThemesPage() {
                 </span>
               </div>
 
-              <dl className="space-y-1 text-xs">
-                <div>
-                  <dt className="text-[#fdf3d8]/50">Tahun ulang tahun</dt>
-                  <dd className="text-[#fdf3d8]/90">{formatBirthdayDate(theme.age)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#fdf3d8]/50">Slug</dt>
-                  <dd className="font-mono text-[0.7rem] text-[#fdf3d8]/80">{theme.slug}</dd>
-                </div>
-              </dl>
-
               <div>
-                <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#fdf3d8]/50">Palet</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <h2 className="font-medium text-[#fdf3d8]">{theme.title}</h2>
+                <p className="mt-0.5 text-xs text-[#fdf3d8]/70">{theme.subtitle}</p>
+                <p className="mt-1 text-xs text-[#fdf3d8]/50">{formatBirthdayDate(theme.age)}</p>
+              </div>
+
+              <div className="mt-auto">
+                <div className="flex flex-wrap gap-1.5">
                   {[
                     theme.palette.primary,
                     theme.palette.secondary,
@@ -90,14 +83,12 @@ export default function AdminThemesPage() {
                       key={`${theme.id}-${ci}`}
                       title={color}
                       aria-label={`Warna ${color}`}
-                      className="h-6 w-6 rounded-md border border-white/20"
+                      className="h-5 w-5 rounded-md border border-white/20"
                       style={{ backgroundColor: color }}
                     />
                   ))}
                 </div>
               </div>
-
-              <p className="text-xs leading-relaxed text-[#fdf3d8]/60">{theme.readinessNote}</p>
             </div>
           ))}
         </div>

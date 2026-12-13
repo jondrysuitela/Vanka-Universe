@@ -23,16 +23,6 @@ export default function AdminMemoriesPage() {
           Arsip ulang tahun akan muncul di sini setelah edisi benar-benar dibuat dan disimpan.
         </p>
       </div>
-
-      <div className="rounded-2xl border border-[#f6d77a]/30 bg-[#f6d77a]/10 px-5 py-4 text-sm text-[#fdf3d8]/85 space-y-1">
-        <p className="font-medium text-[#fdf3d8]">Catatan arsitektur</p>
-        <p>
-          Relasi antara edisi ulang tahun dan kenangan belum tersedia, dan belum ada penyimpanan
-          edisi. Katalog Tema Tahunan (menu terpisah) hanya metadata tema — bukan arsip kenangan.
-          Media tidak dihubungkan ke edisi hanya berdasarkan tahun upload. Karena itu tidak ada
-          daftar edisi, jumlah kenangan, atau progres yang ditampilkan.
-        </p>
-      </div>
     </div>
   );
 }

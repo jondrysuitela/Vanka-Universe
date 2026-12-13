@@ -369,25 +369,22 @@ export default function AdminBirthdayPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-display tracking-widest text-[#fdf3d8]">Tulis Surat</h1>
-            <p className="text-sm text-[#fdf3d8]/70 mt-2">
-              Kelola satu surat untuk setiap edisi ulang tahun (usia 1–17). Draf selalu tersimpan lokal di
-              browser ini (localStorage); saat server tersedia, draf juga dapat dikirim ke server. Identitas
-              tema dibaca dari Katalog Tema Tahunan.
-            </p>
+            <p className="text-sm text-[#fdf3d8]/70 mt-2">Satu surat untuk setiap usia 1–17.</p>
           </div>
         </div>
-        <p
-          className={`mt-3 rounded-lg border px-4 py-3 text-xs ${
-            statusNote.tone === "error"
-              ? "border-red-400/40 bg-red-500/10 text-red-100"
-              : statusNote.tone === "warn"
-                ? "border-amber-300/40 bg-amber-400/10 text-amber-100"
-                : "border-[#f6d77a]/30 bg-[#f6d77a]/10 text-[#fdf3d8]/80"
-          }`}
-          role="status"
-        >
-          {statusNote.text}
-        </p>
+        {/* Only a problem with the server is worth a banner. */}
+        {statusNote.tone !== "info" && (
+          <p
+            className={`mt-3 rounded-lg border px-4 py-3 text-xs ${
+              statusNote.tone === "error"
+                ? "border-red-400/40 bg-red-500/10 text-red-100"
+                : "border-amber-300/40 bg-amber-400/10 text-amber-100"
+            }`}
+            role="status"
+          >
+            {statusNote.text}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
