@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 const PIN_LENGTH = 6;
@@ -33,7 +33,8 @@ export default function IPhonePinOverlay({
 
   function addDigit(digit: string) {
     if (submitting || digits.length >= PIN_LENGTH) return;
-    setDigits((prev) => [...prev, digit]);
+    // Guarded inside the update too: fast typing can queue keys before a re-render.
+    setDigits((prev) => (prev.length >= PIN_LENGTH ? prev : [...prev, digit]));
     setError(null);
   }
 
@@ -93,6 +94,55 @@ export default function IPhonePinOverlay({
     }
   }
 
+  // A physical keyboard works too: digits (top row or numpad), Backspace to
+  // delete, Enter to open. The key pressed lights up its button for a moment.
+  const [pressed, setPressed] = useState<string | null>(null);
+  const keyboard = useRef({ addDigit, removeDigit, handleSubmit });
+  // The key listener below is added once; it reaches the latest handlers here.
+  useEffect(() => {
+    keyboard.current = { addDigit, removeDigit, handleSubmit };
+  });
+
+  useEffect(() => {
+    let release: number | undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+
+      let key: string | null = null;
+      if (/^[0-9]$/.test(event.key)) {
+        key = event.key;
+        keyboard.current.addDigit(event.key);
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        key = "back";
+        keyboard.current.removeDigit();
+      } else if (event.key === "Enter") {
+        key = "enter";
+        void keyboard.current.handleSubmit();
+      }
+      if (key === null) return;
+
+      event.preventDefault();
+      setPressed(key);
+      window.clearTimeout(release);
+      release = window.setTimeout(() => setPressed(null), 150);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(release);
+    };
+  }, []);
+
+  const lit = (key: string) =>
+    pressed === key ? " scale-95 border-[#f6d77a] bg-white/15" : "";
+
   const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
   return (
@@ -118,6 +168,9 @@ export default function IPhonePinOverlay({
             </h1>
             <p className="font-serif text-sm leading-relaxed text-white/70">
               Masukkan PIN untuk membukanya
+            </p>
+            <p className="hidden font-sans text-[0.65rem] tracking-[0.15em] text-white/40 sm:block">
+              Bisa juga diketik dari keyboard, lalu tekan Enter
             </p>
           </div>
 
@@ -186,7 +239,7 @@ export default function IPhonePinOverlay({
                     disabled={submitting || digits.length >= PIN_LENGTH}
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.95 }}
-                    className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-2xl font-semibold text-[#f6e3b2] transition hover:border-[#f6d77a]/60 hover:bg-white/10 disabled:opacity-50 sm:h-[72px] sm:w-[72px]"
+                    className={`flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-2xl font-semibold text-[#f6e3b2] transition hover:border-[#f6d77a]/60 hover:bg-white/10 disabled:opacity-50 sm:h-[72px] sm:w-[72px]${lit(num)}`}
                   >
                     {num}
                   </motion.button>
@@ -203,7 +256,7 @@ export default function IPhonePinOverlay({
                 disabled={submitting || digits.length >= PIN_LENGTH}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
-                className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-2xl font-semibold text-[#f6e3b2] transition hover:border-[#f6d77a]/60 hover:bg-white/10 disabled:opacity-50 sm:h-[72px] sm:w-[72px]"
+                className={`flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-2xl font-semibold text-[#f6e3b2] transition hover:border-[#f6d77a]/60 hover:bg-white/10 disabled:opacity-50 sm:h-[72px] sm:w-[72px]${lit("0")}`}
               >
                 0
               </motion.button>
@@ -215,7 +268,8 @@ export default function IPhonePinOverlay({
                 disabled={submitting || digits.length === 0}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
-                className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-xl font-semibold text-red-300/70 transition hover:border-red-300/60 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50 sm:h-[72px] sm:w-[72px]"
+                aria-label="Hapus angka"
+                className={`flex h-[60px] w-[60px] items-center justify-center rounded-full border border-white/15 bg-white/5 font-sans text-xl font-semibold text-red-300/70 transition hover:border-red-300/60 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50 sm:h-[72px] sm:w-[72px]${lit("back")}`}
               >
                 ⌫
               </motion.button>
@@ -227,7 +281,8 @@ export default function IPhonePinOverlay({
                 disabled={submitting || !complete}
                 whileHover={complete && !submitting ? { scale: 1.1 } : {}}
                 whileTap={complete && !submitting ? { scale: 0.95 } : {}}
-                className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-[#f6d77a]/60 bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] font-sans text-lg font-bold text-[#20160a] shadow-[0_8px_24px_-12px_rgba(233,198,124,0.6)] transition disabled:opacity-50 sm:h-[72px] sm:w-[72px]"
+                aria-label="Buka arsip"
+                className={`flex h-[60px] w-[60px] items-center justify-center rounded-full border border-[#f6d77a]/60 bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] font-sans text-lg font-bold text-[#20160a] shadow-[0_8px_24px_-12px_rgba(233,198,124,0.6)] transition disabled:opacity-50 sm:h-[72px] sm:w-[72px]${pressed === "enter" ? " scale-95" : ""}`}
               >
                 {submitting ? "…" : "✓"}
               </motion.button>
