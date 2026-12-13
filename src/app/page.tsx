@@ -7,7 +7,7 @@ import CosmicBackdrop from "@/components/CosmicBackdrop";
 import BirthdayOverlay from "@/components/birthday/BirthdayOverlay";
 import BirthdayCountdown from "@/components/birthday/BirthdayCountdown";
 import { latestRevealedCycle } from "@/lib/birthday/cycle";
-import { experienceThemeStyle, ordinalEn } from "@/lib/birthday/experience-theme";
+import { experienceThemeStyle } from "@/lib/birthday/experience-theme";
 import {
   BIRTHDAY_COUNTDOWN_SECONDS,
   countdownRefreshDelay,
@@ -68,29 +68,29 @@ function LockGlyph({ className }: { className?: string }) {
 
 const CHAPTERS: readonly Chapter[] = [
   {
-    eyebrow: "Chapter One · 27 October 2026",
-    title: "Birthday Experience",
-    body: "A cinematic birthday journey made for your very first year — still being written, scene by scene. This chapter opens on Vanka's first birthday.",
-    cta: "Open the Birthday Experience",
+    eyebrow: "Bab Satu · 27 Oktober 2026",
+    title: "Pengalaman Ulang Tahun",
+    body: "Perjalanan ulang tahun yang dibuat untuk Vanka — dengan surat, musik, dan kejutan kecil di setiap adegannya. Dibuka tepat di hari ulang tahunnya.",
+    cta: "Buka Pengalaman Ulang Tahun",
     href: "/birthday-experience",
     locked: false,
     gated: true,
     glow: "shadow-[0_0_26px_-14px_rgba(139,92,246,0.6)] hover:shadow-[0_0_48px_-10px_rgba(139,92,246,0.75)] focus-visible:shadow-[0_0_48px_-10px_rgba(139,92,246,0.75)]",
   },
   {
-    eyebrow: "Chapter Two · A chapter for every year",
-    title: "Memory Archive",
-    body: "Every birthday Vanka has had, kept year by year — each one replayable in its own theme once its own birthday has passed. The first chapter opens on 27 October 2026.",
-    cta: "Visit the Memory Archive",
+    eyebrow: "Bab Dua · Satu bab setiap tahun",
+    title: "Arsip Kenangan",
+    body: "Setiap ulang tahun Vanka disimpan tahun demi tahun, dan bisa diputar ulang dengan tema dan musiknya masing-masing setelah harinya lewat.",
+    cta: "Kunjungi Arsip Kenangan",
     href: "/memory-archive",
     locked: false,
     gated: false,
     glow: "shadow-[0_0_26px_-14px_rgba(96,165,250,0.6)] hover:shadow-[0_0_48px_-10px_rgba(96,165,250,0.75)] focus-visible:shadow-[0_0_48px_-10px_rgba(96,165,250,0.75)]",
   },
   {
-    eyebrow: "Chapter Three · Family only",
+    eyebrow: "Bab Tiga · Khusus untuk Vanka",
     title: "Arsip Privat",
-    body: "A private room of memories, protected by a PIN and opened only by family. The contents stay behind the lock — this dashboard never reads them.",
+    body: "Ruang kenangan pribadi yang dikunci dengan PIN. Isinya disimpan untuk Vanka, untuk ia buka sendiri ketika sudah besar nanti.",
     cta: "Buka Arsip Privat",
     href: "/arsip-ibu",
     locked: true,
@@ -98,6 +98,25 @@ const CHAPTERS: readonly Chapter[] = [
     glow: "shadow-[0_0_26px_-14px_rgba(233,198,124,0.65)] hover:shadow-[0_0_48px_-10px_rgba(233,198,124,0.8)] focus-visible:shadow-[0_0_48px_-10px_rgba(233,198,124,0.8)]",
   },
 ];
+
+/** "What is this?" — three plain answers for family and friends. */
+const ABOUT_POINTS = [
+  {
+    icon: "✦",
+    title: "Dibuat untuk Vanka",
+    body: "Semua yang ada di sini dikumpulkan untuk satu orang: Vanka.",
+  },
+  {
+    icon: "☾",
+    title: "Bertambah setiap 27 Oktober",
+    body: "Setiap ulang tahunnya, satu bab baru terbuka dengan tema dan musiknya sendiri. Setelah harinya lewat, bab itu disimpan di Arsip Kenangan.",
+  },
+  {
+    icon: "⚿",
+    title: "Sebagian dijaga untuk nanti",
+    body: "Arsip Privat dikunci dengan PIN. Isinya menunggu sampai Vanka cukup besar untuk membukanya sendiri.",
+  },
+] as const;
 
 /** Copy shown on the closed experience card / announcement. */
 const GATED_BADGE = `Terbuka ${FIRST_EXPERIENCE_OPEN_LABEL}`;
@@ -257,35 +276,37 @@ export default function Home() {
             style={experienceThemeStyle(liveAge)}
             className="rounded-full border border-[color:var(--vu-accent)]/45 bg-[color:var(--vu-primary)]/70 px-5 py-2 font-sans text-[0.68rem] font-medium uppercase tracking-[0.4em] text-[color:var(--vu-accent-soft)] backdrop-blur-md"
           >
-            {ordinalEn(liveAge)} Orbit · Live
+            Orbit ke-{liveAge} · Live
           </span>
 
           <h1 className="gold-glow bg-gradient-to-b from-[#fdf3d8] via-[#eecb8b] to-[#c99b53] bg-clip-text font-display text-5xl leading-[1.05] text-transparent sm:text-7xl lg:text-8xl">
             Vanka Universe
           </h1>
 
-          <p className="font-serif text-xl italic text-white/85 sm:text-2xl lg:text-3xl">
-            A Universe of Memories. A Lifetime of Love.
+          <p className="max-w-2xl font-serif text-xl text-white/90 sm:text-2xl lg:text-3xl">
+            Semesta kenangan yang dibuat khusus untuk Vanka.
           </p>
 
-          <p className="text-shadow font-script text-2xl text-[#f0d9a4] sm:text-3xl lg:text-4xl">
-            {"For every chapter of your life, my love will always be here."}
+          <p className="max-w-2xl font-sans text-base leading-relaxed text-white/70 sm:text-lg">
+            Di sini setiap ulang tahunnya dirayakan, kenangannya disimpan dari tahun ke
+            tahun, dan sebuah arsip pribadi dijaga sampai ia cukup besar untuk membukanya
+            sendiri.
           </p>
 
           <div className="mt-4 flex w-full flex-col items-center gap-4 sm:w-auto sm:flex-row sm:justify-center">
             <button
               type="button"
-              onClick={() => scrollToSection("story")}
+              onClick={() => scrollToSection("chapters")}
               className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#f7e6bb] to-[#d8ab5e] px-8 py-4 font-sans text-xs font-bold uppercase tracking-[0.28em] text-[#20160a] shadow-[0_14px_45px_-15px_rgba(233,198,124,0.75)] transition duration-300 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f6e3b2] active:scale-[0.98] sm:w-auto"
             >
-              {"Enter Vanka's Universe"}
+              Lihat isinya
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection("chapters")}
+              onClick={() => scrollToSection("story")}
               className="inline-flex w-full items-center justify-center gap-3 rounded-full border border-white/25 px-8 py-4 font-sans text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c] sm:w-auto"
             >
-              Meet the Chapters
+              Apa ini?
             </button>
           </div>
         </motion.div>
@@ -307,45 +328,56 @@ export default function Home() {
         >
           <div className="flex flex-col gap-6">
             <p className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
-              The Beginning
+              Apa itu Vanka Universe?
             </p>
             <h2 className="text-shadow-lg font-display text-3xl text-[#f6e3b2] sm:text-4xl lg:text-5xl">
-              Every love story begins with a first light
+              Sebuah hadiah yang tumbuh bersama Vanka
             </h2>
             <p className="font-serif text-lg leading-relaxed text-white/75 sm:text-xl">
-              Vanka Universe was built as a quiet place to keep what usually
-              slips away — the laughter, the ordinary days, the tiny milestones
-              that slowly rewrite a heart. Nothing here stays ordinary once you
-              name it a memory.
+              Vanka Universe adalah situs pribadi yang dibuat khusus untuk Vanka. Isinya
+              cerita, foto, video, dan lagu yang dikumpulkan untuknya — supaya suatu hari ia
+              bisa menjelajahinya dan tahu betapa ia dicintai sejak awal.
             </p>
-            <p className="font-serif text-lg leading-relaxed text-white/75 sm:text-xl">
-              Each moment becomes a star. Some shine bright and new; others
-              glow softly with the warmth of days already lived. Together they
-              form a sky that belongs only to us — a sky we are only beginning
-              to map.
-            </p>
-            <p className="font-serif text-lg leading-relaxed text-white/75 sm:text-xl">
-              On 27 October 2026 the first candle will be lit: your very first
-              birthday. Until then this universe keeps growing, chapter by
-              chapter, so that one day you can walk through it and feel how
-              loved you already were.
-            </p>
+
+            <ul className="mt-2 flex flex-col gap-4">
+              {ABOUT_POINTS.map((point) => (
+                <li
+                  key={point.title}
+                  className="flex gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e9c67c]/40 bg-[#0b1226]/70 text-lg text-[#f6e3b2]"
+                  >
+                    {point.icon}
+                  </span>
+                  <div className="flex flex-col gap-1">
+                    <p className="font-sans text-sm font-semibold uppercase tracking-[0.18em] text-[#f6e3b2]">
+                      {point.title}
+                    </p>
+                    <p className="font-sans text-sm leading-relaxed text-white/70 sm:text-base">
+                      {point.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <aside className="backdrop-blur-glass rounded-3xl p-8 sm:p-10">
             <p className="text-shadow font-script text-3xl leading-snug text-[#f0d9a4]">
-              {"“For every chapter of your life, my love will always be here.”"}
+              {"“Di setiap bab hidupmu, cinta ini akan selalu ada di sini.”"}
             </p>
             <div className="cosmos-divider my-7 h-px w-full" />
             <p className="font-sans text-[0.7rem] uppercase tracking-[0.4em] text-white/55">
-              First Birthday
+              Ulang tahun pertama
             </p>
             <p className="mt-2 font-display text-3xl text-[#f6e3b2] sm:text-4xl">
-              27 October 2026
+              27 Oktober 2026
             </p>
             <p className="mt-4 font-sans text-sm leading-relaxed text-white/65">
-              The date this universe lights its first star. The celebration
-              chapter is being written right now.
+              Hari bab pertama dibuka. Setelah itu, setiap 27 Oktober menambah satu bab
+              baru ke semesta ini.
             </p>
           </aside>
         </motion.div>
@@ -362,15 +394,14 @@ export default function Home() {
         >
           <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
             <p className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
-              Chapters
+              Isinya
             </p>
             <h2 className="text-shadow-lg font-display text-3xl text-[#f6e3b2] sm:text-4xl lg:text-5xl">
-              Three chapters, one universe
+              Tiga bagian, satu semesta
             </h2>
             <p className="font-serif text-lg leading-relaxed text-white/70">
-              One chapter opens the celebration, one keeps our memories safe, and
-              one stays locked for family alone. Each is honest about exactly where
-              it stands today.
+              Satu untuk merayakan, satu untuk menyimpan, dan satu dijaga untuk nanti. Setiap
+              kartu menunjukkan apakah bagian itu sudah bisa dibuka.
             </p>
           </div>
 
@@ -486,23 +517,19 @@ export default function Home() {
           <div aria-hidden="true" className="cosmos-divider h-px w-40" />
 
           <p className="font-sans text-[0.7rem] font-semibold uppercase tracking-[0.45em] text-[#e9c67c]">
-            Until the Next Chapter
+            Sampai bab berikutnya
           </p>
 
           <h2 className="text-shadow-lg font-display text-3xl text-[#f6e3b2] sm:text-4xl lg:text-5xl">
-            {"Here's to your first year among the stars"}
+            Semesta ini terus bertambah, setahun demi setahun
           </h2>
 
-          <p className="font-serif text-xl italic text-white/80 sm:text-2xl">
-            A Universe of Memories. A Lifetime of Love.
-          </p>
-
           <p className="text-shadow font-script text-2xl text-[#f0d9a4] sm:text-3xl">
-            {"For every chapter of your life, my love will always be here."}
+            {"Di setiap bab hidupmu, cinta ini akan selalu ada di sini."}
           </p>
 
           <p className="font-display text-lg text-white/70 sm:text-xl">
-            27 October 2026
+            Bab pertama · 27 Oktober 2026
           </p>
 
           <button
@@ -511,11 +538,11 @@ export default function Home() {
             className="mt-2 inline-flex items-center justify-center gap-3 rounded-full border border-white/25 px-8 py-4 font-sans text-xs font-semibold uppercase tracking-[0.28em] text-white/80 transition duration-300 hover:border-[#e9c67c] hover:text-[#f6e3b2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
           >
             <span aria-hidden="true">↑</span>
-            Return to the Stars
+            Kembali ke atas
           </button>
 
           <p className="mt-6 font-sans text-[0.65rem] uppercase tracking-[0.35em] text-white/40">
-            Vanka Universe · Phase One
+            Vanka Universe · Dibuat dengan cinta untuk Vanka
           </p>
         </motion.div>
       </section>
@@ -540,7 +567,7 @@ export default function Home() {
             className="backdrop-blur-glass relative w-full max-w-md rounded-3xl border border-[#e9c67c]/30 p-8 text-center"
           >
             <p className="font-sans text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-[#e9c67c]">
-              Chapter One
+              Bab Satu
             </p>
             <h2
               id="gate-title"

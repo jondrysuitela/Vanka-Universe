@@ -36,7 +36,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
 
   title: "Vanka Universe",
-  description: "A Universe of Memories. A Lifetime of Love.",
+  description:
+    "Semesta kenangan yang dibuat khusus untuk Vanka: pengalaman ulang tahun, arsip kenangan setiap tahun, dan arsip pribadi untuk nanti.",
 
   keywords: [
     "Vanka",
@@ -55,7 +56,8 @@ export const metadata: Metadata = {
     url: siteUrl,
     siteName: "Vanka Universe",
     title: "Vanka Universe",
-    description: "A Universe of Memories. A Lifetime of Love.",
+    description:
+      "Semesta kenangan yang dibuat khusus untuk Vanka: pengalaman ulang tahun, arsip kenangan setiap tahun, dan arsip pribadi untuk nanti.",
     images: [
       {
         url: ogImage,
@@ -69,7 +71,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Vanka Universe",
-    description: "A Universe of Memories. A Lifetime of Love.",
+    description:
+      "Semesta kenangan yang dibuat khusus untuk Vanka: pengalaman ulang tahun, arsip kenangan setiap tahun, dan arsip pribadi untuk nanti.",
     images: [ogImage],
   },
 };

@@ -119,15 +119,15 @@ describe("landing page — before the birthday", () => {
   it("shows the opening date on the Birthday Experience card instead of the CTA", async () => {
     await renderAt(REVEAL - 60_000);
 
-    const card = cardFor("Birthday Experience");
+    const card = cardFor("Pengalaman Ulang Tahun");
     expect(card.tagName).toBe("BUTTON");
     expect(card.textContent).toContain("Terbuka 27 Oktober 2026");
-    expect(card.textContent).not.toContain("Open the Birthday Experience");
+    expect(card.textContent).not.toContain("Buka Pengalaman Ulang Tahun");
   });
 
   it("opens the announcement dialog and closes it with the button", async () => {
     await renderAt(REVEAL - 60_000);
-    const card = cardFor("Birthday Experience") as HTMLButtonElement;
+    const card = cardFor("Pengalaman Ulang Tahun") as HTMLButtonElement;
 
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => {
@@ -156,7 +156,7 @@ describe("landing page — before the birthday", () => {
 
     expect(container.querySelectorAll("a")).toHaveLength(2);
     expect(linkByHref(container, "/memory-archive").textContent).toContain(
-      "Visit the Memory Archive",
+      "Kunjungi Arsip Kenangan",
     );
     expect(linkByHref(container, "/arsip-ibu").textContent).toContain("Dilindungi PIN");
   });
@@ -254,7 +254,7 @@ describe("landing page — on the birthday itself", () => {
     });
     expect(document.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
 
-    const card = cardFor("Birthday Experience") as HTMLButtonElement;
+    const card = cardFor("Pengalaman Ulang Tahun") as HTMLButtonElement;
     expect(card.tagName).toBe("BUTTON");
     expect(card.textContent).toContain("Hari ini");
     expect(card.textContent).toContain("Putar Vanka Experience");
@@ -279,7 +279,7 @@ describe("landing page — from the day after", () => {
     const container = await renderAt(DAY_AFTER);
 
     const birthday = linkByHref(container, "/birthday-experience");
-    expect(birthday.textContent).toContain("Open the Birthday Experience");
+    expect(birthday.textContent).toContain("Buka Pengalaman Ulang Tahun");
     expect(birthday.textContent).not.toContain("Terbuka");
     expect(birthday.textContent).not.toContain("Hari ini");
     expect(birthday.querySelector("svg")).toBeNull();
@@ -338,7 +338,7 @@ describe("landing page — shared behaviour", () => {
   it("keeps a lock glyph on the gated card before the reveal", async () => {
     await renderAt(REVEAL - 60_000);
 
-    const glyph = cardFor("Birthday Experience").querySelector("svg");
+    const glyph = cardFor("Pengalaman Ulang Tahun").querySelector("svg");
     expect(glyph).not.toBeNull();
     expect(glyph?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
@@ -348,14 +348,14 @@ describe("landing page — shared behaviour", () => {
 describe("Hero orbit badge", () => {
   it("names the first orbit before and on the first birthday", async () => {
     await renderAt(REVEAL - 60_000);
-    expect(screen.getByTestId("hero-orbit-badge").textContent).toBe("First Orbit · Live");
+    expect(screen.getByTestId("hero-orbit-badge").textContent).toBe("Orbit ke-1 · Live");
   });
 
   it("follows the newest revealed birthday and its colours", async () => {
     // 28 Oct 2027 00:00 WIT: the second birthday has been revealed.
     await renderAt(new Date("2027-10-27T15:00:00.000Z").getTime());
     const badge = screen.getByTestId("hero-orbit-badge");
-    expect(badge.textContent).toBe("Second Orbit · Live");
+    expect(badge.textContent).toBe("Orbit ke-2 · Live");
     expect(badge.style.getPropertyValue("--vu-accent")).not.toBe("#e9c67c");
   });
 });
