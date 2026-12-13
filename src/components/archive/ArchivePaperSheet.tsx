@@ -27,6 +27,14 @@ interface Camera {
   rotate: number;
 }
 
+/** Shorter titles write large; long ones smaller, so two lines hold them. */
+export function captionSize(caption: string): number {
+  const length = caption.length;
+  if (length <= 22) return 30;
+  if (length <= 36) return 25;
+  return 21;
+}
+
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
@@ -200,8 +208,12 @@ export default function ArchivePaperSheet({
                   />
                 )}
               </div>
-              <div className="archive-print-caption" aria-hidden="true">
-                {caption}
+              <div
+                className="archive-print-caption"
+                aria-hidden="true"
+                style={{ fontSize: captionSize(caption) }}
+              >
+                <span>{caption}</span>
               </div>
               <svg
                 className="archive-sketch"

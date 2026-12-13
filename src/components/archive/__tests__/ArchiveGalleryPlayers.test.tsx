@@ -38,6 +38,7 @@ vi.mock("framer-motion", async () => {
 
 import ArchivePhotoSlideshow, { SLIDE_SECONDS } from "@/components/archive/ArchivePhotoSlideshow";
 import ArchiveVideoPlayer from "@/components/archive/ArchiveVideoPlayer";
+import { captionSize } from "@/components/archive/ArchivePaperSheet";
 import { experienceMediaUrl, type VisitorExperiencePhoto } from "@/lib/archive/visitor";
 
 afterEach(() => {
@@ -129,6 +130,18 @@ describe("ArchivePhotoSlideshow", () => {
     const active = screen.getAllByTestId("archive-slide")[0];
     expect(active.querySelector("img")?.getAttribute("alt")).toBe("Foto 0");
     expect(active.textContent).toContain("Foto 0");
+  });
+
+  it("writes long titles smaller so they stay inside the print", () => {
+    const long = "Liburan keluarga besar di rumah nenek waktu lebaran tahun itu";
+    render(<ArchivePhotoSlideshow photos={[item(PHOTOS[0].mediaId, long, 0)]} />);
+    const caption = screen.getAllByTestId("archive-slide")[0].querySelector(
+      ".archive-print-caption",
+    ) as HTMLElement;
+    expect(caption.textContent).toBe(long);
+    expect(caption.style.fontSize).toBe(`${captionSize(long)}px`);
+    expect(captionSize("Pantai")).toBe(30);
+    expect(captionSize(long)).toBeLessThan(captionSize("Pantai"));
   });
 
   it("plays and pauses the slideshow", () => {

@@ -89,12 +89,23 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 0 8px;
+  padding: 0 14px;
   font-family: var(--font-dancing), "Segoe Script", cursive;
   font-size: 30px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.2;
   color: #4a3720;
+}
+/* Long titles shrink (size set per title) and wrap to two lines at most,
+   ending in "…", so they always stay inside the print's caption strip. */
+.archive-print-caption > span {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .archive-tape {
   position: absolute;
