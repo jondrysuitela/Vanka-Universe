@@ -41,7 +41,7 @@ export default function ArchiveVideoPlayer({ videos }: { videos: VisitorExperien
 
   return (
     <section aria-label="Video kenangan" className="space-y-5">
-      <h2 className="text-center font-display text-2xl text-[#f6e3b2]">Video Kenangan</h2>
+      <h2 className="sr-only">Video Kenangan</h2>
 
       <div className="overflow-hidden rounded-[1.75rem] border border-[#e9c67c]/30 bg-gradient-to-b from-[#0b1226] to-[#050814] p-2 shadow-[0_40px_90px_-40px_rgba(233,198,124,0.45)] sm:p-3">
         <div className="relative overflow-hidden rounded-[1.25rem] bg-black">

@@ -10,7 +10,12 @@ import { installFetchMock } from "./fetch-fixtures";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/");
 });
+
+function openArchive() {
+  fireEvent.click(screen.getByRole("button", { name: /Buka Arsip/ }));
+}
 
 const INTRO = "33333333-3333-4333-8333-333333333333";
 const IMG = "11111111-1111-4111-8111-111111111111";
@@ -58,7 +63,13 @@ describe("ArchiveVisitorExperience", () => {
 
     const video = screen.getByLabelText("Video pembuka arsip") as HTMLVideoElement;
     expect(video.getAttribute("src")).toBe(experienceMediaUrl(INTRO));
+    // The memories wait behind "Buka Arsip", on a page without the intro video.
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("button", { name: /Buka Arsip/ }).textContent).toContain("1 foto");
 
+    openArchive();
+    expect(screen.queryByLabelText("Video pembuka arsip")).toBeNull();
+    expect(window.location.hash).toBe("#galeri");
     const img = container.querySelector("img") as HTMLImageElement;
     expect(img.getAttribute("src")).toBe(experienceMediaUrl(IMG));
     expect(screen.getByText("Pantai")).toBeTruthy();
@@ -99,10 +110,16 @@ describe("ArchiveVisitorExperience", () => {
     );
     const { container } = render(<ArchiveVisitorExperience onSessionEnded={vi.fn()} />);
 
-    const video = (await screen.findByLabelText("Perayaan keluarga")) as HTMLVideoElement;
+    await screen.findByRole("heading", { level: 1, name: "Tentang Ibumu" });
+    openArchive();
+    // Photos open first; videos are the other tab.
+    expect(screen.getByRole("tab", { name: /Foto/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: /Video/ }));
+
+    const video = screen.getByLabelText("Perayaan keluarga") as HTMLVideoElement;
     expect(video.getAttribute("src")).toBe(experienceMediaUrl(VIDEO));
     expect(video.hasAttribute("controls")).toBe(true);
-    expect(container.querySelectorAll("video")).toHaveLength(2);
+    expect(container.querySelectorAll("video")).toHaveLength(1);
     expect(screen.getByText("Hari yang hangat")).toBeTruthy();
   });
 
@@ -157,6 +174,30 @@ describe("ArchiveVisitorExperience", () => {
     fireEvent(video, new Event("error"));
 
     expect(await screen.findByText(ARCHIVE_VISITOR_MESSAGES.introFailed)).toBeTruthy();
+    openArchive();
     expect(screen.getByText("Pantai")).toBeTruthy();
+  });
+
+  it("goes back from the gallery to the intro", async () => {
+    installFetchMock(handlerFor(200, FULL));
+    render(<ArchiveVisitorExperience onSessionEnded={vi.fn()} />);
+
+    await screen.findByRole("heading", { level: 1, name: "Tentang Ibumu" });
+    openArchive();
+    expect(screen.getByText("Pantai")).toBeTruthy();
+
+    // The browser's back button (the hash leaves) returns to the intro.
+    window.history.replaceState(null, "", "/");
+    fireEvent.popState(window);
+    expect(await screen.findByLabelText("Video pembuka arsip")).toBeTruthy();
+    expect(screen.queryByText("Pantai")).toBeNull();
+  });
+
+  it("offers no 'Buka Arsip' when there are no memories", async () => {
+    installFetchMock(handlerFor(200, { ...FULL, photos: [], videos: [] }));
+    render(<ArchiveVisitorExperience onSessionEnded={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Video pembuka arsip")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Buka Arsip/ })).toBeNull();
   });
 });

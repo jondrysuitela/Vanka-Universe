@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import ArchivePhotoGallery from "@/components/archive/ArchivePhotoGallery";
+import ArchiveGalleryPage from "@/components/archive/ArchiveGalleryPage";
 import {
   ARCHIVE_VISITOR_MESSAGES,
   experienceMediaUrl,
@@ -26,6 +26,8 @@ import {
  * Reduced motion is respected with `motion-safe:` transitions.
  */
 
+const GALLERY_HASH = "#galeri";
+
 type LoadState =
   | { status: "loading" }
   | { status: "ok"; data: VisitorExperienceData }
@@ -41,6 +43,35 @@ export default function ArchiveVisitorExperience({
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [introFailed, setIntroFailed] = useState(false);
   const [locking, setLocking] = useState(false);
+  // The archive opens on its intro (title, story, intro video); the photos and
+  // videos are a page of their own. The page sits in the browser history
+  // (`#galeri`), so the back button returns to the intro.
+  const [view, setView] = useState<"intro" | "gallery">(() =>
+    typeof window !== "undefined" && window.location.hash === GALLERY_HASH ? "gallery" : "intro",
+  );
+
+  useEffect(() => {
+    const sync = () => setView(window.location.hash === GALLERY_HASH ? "gallery" : "intro");
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  const openGallery = useCallback(() => {
+    if (window.location.hash !== GALLERY_HASH) {
+      window.history.pushState(null, "", GALLERY_HASH);
+    }
+    setView("gallery");
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const closeGallery = useCallback(() => {
+    if (window.location.hash === GALLERY_HASH) {
+      window.history.back();
+    } else {
+      setView("intro");
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -149,63 +180,96 @@ export default function ArchiveVisitorExperience({
 
   const { data } = state;
   const paragraphs = narrativeParagraphs(data.narrative);
+  const hasGallery = data.photos.length > 0 || data.videos.length > 0;
+
+  if (view === "gallery" && hasGallery) {
+    return (
+      <div className="flex flex-col gap-8">
+        {header}
+        <ArchiveGalleryPage
+          title={data.title}
+          photos={data.photos}
+          videos={data.videos}
+          onBack={closeGallery}
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-10 motion-safe:transition-opacity motion-safe:duration-700">
+    <div className="flex flex-col gap-10">
       {header}
 
-      {(data.title || paragraphs.length > 0) && (
-        <header className="flex flex-col items-center gap-4 text-center">
-          {data.title && (
-            <h1 className="text-shadow-lg font-display text-4xl text-[#f6e3b2] sm:text-5xl">
-              {data.title}
-            </h1>
-          )}
-          {paragraphs.map((paragraph, index) => (
-            <p
-              key={index}
-              className="max-w-3xl font-serif text-lg leading-relaxed text-white/80 sm:text-xl"
-            >
-              {paragraph}
-            </p>
-          ))}
-        </header>
-      )}
+      <div className="flex flex-col items-center gap-8 motion-safe:animate-[archive-fade_0.7s_ease-out]">
+        {(data.title || paragraphs.length > 0) && (
+          <header className="flex flex-col items-center gap-4 text-center">
+            {data.title && (
+              <h1 className="text-shadow-lg font-display text-4xl text-[#f6e3b2] sm:text-5xl">
+                {data.title}
+              </h1>
+            )}
+            {paragraphs.map((paragraph, index) => (
+              <p
+                key={index}
+                className="max-w-3xl font-serif text-lg leading-relaxed text-white/80 sm:text-xl"
+              >
+                {paragraph}
+              </p>
+            ))}
+          </header>
+        )}
 
-      {data.introMediaId && !introFailed && (
-        <div className="backdrop-blur-glass overflow-hidden rounded-3xl p-3 sm:p-4">
-          <div className="overflow-hidden rounded-2xl bg-black">
-            <video
-              src={experienceMediaUrl(data.introMediaId)}
-              controls
-              playsInline
-              preload="metadata"
-              aria-label="Video pembuka arsip"
-              className="mx-auto max-h-[70vh] w-full bg-black object-contain"
-              onError={() => setIntroFailed(true)}
-            />
+        {data.introMediaId && !introFailed && (
+          <div className="w-full overflow-hidden rounded-[1.75rem] border border-[#e9c67c]/30 bg-gradient-to-b from-[#0b1226] to-[#050814] p-2 shadow-[0_40px_90px_-40px_rgba(233,198,124,0.45)] sm:p-3">
+            <div className="overflow-hidden rounded-[1.25rem] bg-black">
+              <video
+                src={experienceMediaUrl(data.introMediaId)}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label="Video pembuka arsip"
+                className="mx-auto max-h-[70vh] w-full bg-black object-contain"
+                onError={() => setIntroFailed(true)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {data.introMediaId && introFailed && (
-        <p
-          role="status"
-          className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-center text-sm text-amber-100"
-        >
-          {ARCHIVE_VISITOR_MESSAGES.introFailed}
-        </p>
-      )}
-
-      {data.photos.length > 0 || data.videos.length > 0 ? (
-        <ArchivePhotoGallery photos={data.photos} videos={data.videos} />
-      ) : (
-        !data.introMediaId && (
-          <p className="mx-auto w-full max-w-2xl rounded-2xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-white/70">
-            {ARCHIVE_VISITOR_MESSAGES.empty}
+        {data.introMediaId && introFailed && (
+          <p
+            role="status"
+            className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-center text-sm text-amber-100"
+          >
+            {ARCHIVE_VISITOR_MESSAGES.introFailed}
           </p>
-        )
-      )}
+        )}
+
+        {hasGallery ? (
+          <button
+            type="button"
+            onClick={openGallery}
+            className="group inline-flex flex-col items-center gap-1.5 rounded-full border border-[#e9c67c]/60 bg-gradient-to-r from-[#e9c67c] to-[#f6e3b2] px-10 py-4 font-sans text-[#20160a] shadow-[0_18px_50px_-18px_rgba(233,198,124,0.9)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_60px_-18px_rgba(233,198,124,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e9c67c]"
+          >
+            <span className="text-sm font-semibold uppercase tracking-[0.3em]">Buka Arsip</span>
+            <span className="text-[0.7rem] tracking-[0.15em] text-[#20160a]/70">
+              {countLabel(data.photos.length, data.videos.length)}
+            </span>
+          </button>
+        ) : (
+          !data.introMediaId && (
+            <p className="mx-auto w-full max-w-2xl rounded-2xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-white/70">
+              {ARCHIVE_VISITOR_MESSAGES.empty}
+            </p>
+          )
+        )}
+      </div>
     </div>
   );
+}
+
+/** "34 foto · 13 video" — only the kinds that exist. */
+function countLabel(photos: number, videos: number): string {
+  return [photos > 0 ? `${photos} foto` : null, videos > 0 ? `${videos} video` : null]
+    .filter(Boolean)
+    .join(" · ");
 }

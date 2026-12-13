@@ -212,7 +212,7 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
 
   return (
     <section aria-label="Foto kenangan" className="space-y-5">
-      <h2 className="text-center font-display text-2xl text-[#f6e3b2]">Foto Kenangan</h2>
+      <h2 className="sr-only">Foto Kenangan</h2>
 
       <div
         role="region"
