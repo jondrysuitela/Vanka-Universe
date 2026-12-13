@@ -93,7 +93,7 @@ describe("ArchivePhotoSlideshow", () => {
 
   it("moves on a tap on the right half of the photo and back on the left half", () => {
     render(<ArchivePhotoSlideshow photos={PHOTOS} />);
-    const stage = screen.getAllByTestId("archive-slide")[0].parentElement as HTMLElement;
+    const stage = screen.getAllByTestId("archive-stage")[0];
     stage.getBoundingClientRect = () =>
       ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 }) as DOMRect;
 
@@ -104,7 +104,34 @@ describe("ArchivePhotoSlideshow", () => {
     expect(slideId()).toBe(PHOTOS[0].mediaId);
   });
 
-    it("plays and pauses the slideshow", () => {
+  it("moves on a horizontal swipe", () => {
+    render(<ArchivePhotoSlideshow photos={PHOTOS} />);
+    const stage = screen.getAllByTestId("archive-stage")[0];
+
+    fireEvent.pointerDown(stage, { clientX: 300 });
+    fireEvent.pointerUp(stage, { clientX: 150 });
+    fireEvent.click(stage, { clientX: 150 }); // the click ending the swipe is not a tap
+    expect(slideId()).toBe(PHOTOS[1].mediaId);
+
+    fireEvent.pointerDown(stage, { clientX: 100 });
+    fireEvent.pointerUp(stage, { clientX: 260 });
+    expect(slideId()).toBe(PHOTOS[0].mediaId);
+  });
+
+  it("lays the photos out as prints, loading only those near the one in view", () => {
+    const many = Array.from({ length: 9 }, (_, i) =>
+      item(`${i}`.repeat(8) + "-1111-4111-8111-111111111111", `Foto ${i}`, i),
+    );
+    const { container } = render(<ArchivePhotoSlideshow photos={many} />);
+    expect(container.querySelectorAll(".archive-print")).toHaveLength(9);
+    // In view, two after, two before (wrapping round): 5 prints with an image.
+    expect(container.querySelectorAll(".archive-print img")).toHaveLength(5);
+    const active = screen.getAllByTestId("archive-slide")[0];
+    expect(active.querySelector("img")?.getAttribute("alt")).toBe("Foto 0");
+    expect(active.textContent).toContain("Foto 0");
+  });
+
+  it("plays and pauses the slideshow", () => {
     vi.useFakeTimers();
     render(<ArchivePhotoSlideshow photos={PHOTOS} />);
 

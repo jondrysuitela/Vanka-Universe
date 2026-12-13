@@ -7,9 +7,11 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
+import ArchivePaperSheet from "@/components/archive/ArchivePaperSheet";
 import {
   experienceMediaUrl,
   formatMemoryDate,
@@ -25,9 +27,10 @@ const SWIPE_PX = 60;
 /**
  * Photo slideshow for the private archive.
  *
- * - A large stage shows one photo at a time over a soft blurred copy of itself,
- *   sliding in the direction of travel (a plain fade under reduced motion).
- * - Arrows, keyboard ←/→, swipe, or a thumbnail move between photos; the
+ * - The photos are prints on a sheet of old paper (`ArchivePaperSheet`); a
+ *   camera glides from one print to the next.
+ * - Arrows, keyboard ←/→, swipe, a tap on the left/right half of the stage, or
+ *   a thumbnail move between photos; the
  *   slideshow can play on its own (every `SLIDE_SECONDS`) and be paused.
  * - "Layar penuh" opens the photo full-screen with the same controls; Esc
  *   closes it.
@@ -38,26 +41,25 @@ const SWIPE_PX = 60;
 export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExperiencePhoto[] }) {
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
   const [playing, setPlaying] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const stripRef = useRef<HTMLOListElement>(null);
-  /** Set while a swipe is under way, so the click that ends it is not a tap. */
+  /** Where a swipe started, and whether the click that ends it is a swipe. */
+  const swipeFrom = useRef<number | null>(null);
   const dragged = useRef(false);
 
   const count = photos.length;
   const safeIndex = Math.min(index, Math.max(count - 1, 0));
 
   const goTo = useCallback(
-    (next: number, dir: 1 | -1) => {
+    (next: number) => {
       if (count === 0) return;
-      setDirection(dir);
       setIndex(((next % count) + count) % count);
     },
     [count],
   );
-  const goPrev = useCallback(() => goTo(safeIndex - 1, -1), [goTo, safeIndex]);
-  const goNext = useCallback(() => goTo(safeIndex + 1, 1), [goTo, safeIndex]);
+  const goPrev = useCallback(() => goTo(safeIndex - 1), [goTo, safeIndex]);
+  const goNext = useCallback(() => goTo(safeIndex + 1), [goTo, safeIndex]);
 
   // The next and previous photos download in the background, so moving on
   // shows them at once instead of starting the download then.
@@ -102,8 +104,6 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
   if (count === 0) return null;
   const current = photos[safeIndex];
   const date = formatMemoryDate(current.memoryDate);
-  const alt = current.title || current.description || "Foto kenangan";
-  const src = experienceMediaUrl(current.mediaId);
   const many = count > 1;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -116,35 +116,20 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
     }
   }
 
-  function onDragEnd(_: unknown, info: PanInfo) {
-    if (info.offset.x <= -SWIPE_PX) goNext();
-    else if (info.offset.x >= SWIPE_PX) goPrev();
+  // A horizontal swipe of SWIPE_PX or more moves back or on.
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    swipeFrom.current = event.clientX;
   }
-
-  // Parallax: the frame slides a full width while the photo inside it moves a
-  // little the other way and settles from a slight zoom, so the photo seems to
-  // sit deeper than its frame. Under reduced motion it is a plain fade.
-  const ease = [0.22, 1, 0.36, 1] as const;
-  const frameVariants = reduce
-    ? { enter: { opacity: 0 }, center: { opacity: 1 }, leave: { opacity: 0 } }
-    : {
-        enter: (dir: number) => ({ x: `${dir * 100}%` }),
-        center: { x: "0%" },
-        leave: (dir: number) => ({ x: `${dir * -100}%` }),
-      };
-  const photoVariants = reduce
-    ? { enter: {}, center: {}, leave: {} }
-    : {
-        enter: (dir: number) => ({ x: `${dir * -45}%`, scale: 1.12 }),
-        center: { x: "0%", scale: 1 },
-        leave: (dir: number) => ({ x: `${dir * 45}%`, scale: 1.06 }),
-      };
-  const backdropVariants = {
-    enter: (dir: number) => (reduce ? { opacity: 0 } : { opacity: 0, x: `${dir * 12}%` }),
-    center: { opacity: 0.45, x: "0%" },
-    leave: (dir: number) => (reduce ? { opacity: 0 } : { opacity: 0, x: `${dir * -12}%` }),
-  };
-  const slideTransition = { duration: reduce ? 0.25 : 0.9, ease };
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const from = swipeFrom.current;
+    swipeFrom.current = null;
+    if (!many || from === null) return;
+    const dx = event.clientX - from;
+    if (Math.abs(dx) < SWIPE_PX) return;
+    dragged.current = true;
+    if (dx < 0) goNext();
+    else goPrev();
+  }
 
   // A tap on the left or right part of the photo moves back or on, unless the
   // tap ended a swipe.
@@ -167,62 +152,15 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
 
   const stage = (large: boolean) => (
     <div
+      data-testid="archive-stage"
       onClick={onStageClick}
-      className={`relative overflow-hidden bg-black ${
-        large ? "h-full w-full" : "aspect-[4/3] w-full rounded-[1.25rem] sm:aspect-[16/10]"
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      className={`relative touch-pan-y select-none overflow-hidden bg-[#e4d6b8] ${many ? "cursor-pointer" : ""} ${
+        large ? "h-full w-full" : "aspect-[4/5] w-full rounded-[1.25rem] sm:aspect-[16/10]"
       }`}
     >
-      {/* Soft, blurred copy of the photo behind it fills the empty sides; it
-          drifts more slowly than the photo, the far layer of the parallax. */}
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.div
-          key={`backdrop-${current.mediaId}`}
-          aria-hidden="true"
-          className="absolute inset-0 scale-125 bg-cover bg-center blur-2xl"
-          style={{ backgroundImage: `url("${src}")` }}
-          custom={direction}
-          variants={backdropVariants}
-          initial="enter"
-          animate="center"
-          exit="leave"
-          transition={slideTransition}
-        />
-      </AnimatePresence>
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.div
-          key={current.mediaId}
-          data-testid="archive-slide"
-          data-media-id={current.mediaId}
-          className={`absolute inset-0 flex items-center justify-center overflow-hidden ${
-            many ? "cursor-pointer" : ""
-          }`}
-          drag={many ? "x" : false}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.25}
-          onDragStart={() => {
-            dragged.current = true;
-          }}
-          onDragEnd={onDragEnd}
-          custom={direction}
-          variants={frameVariants}
-          initial="enter"
-          animate="center"
-          exit="leave"
-          transition={slideTransition}
-        >
-          <motion.img
-            src={src}
-            alt={alt}
-            decoding="async"
-            fetchPriority="high"
-            draggable={false}
-            custom={direction}
-            variants={photoVariants}
-            transition={slideTransition}
-            className="max-h-full max-w-full select-none object-contain will-change-transform"
-          />
-        </motion.div>
-      </AnimatePresence>
+      <ArchivePaperSheet photos={photos} index={safeIndex} reduce={Boolean(reduce)} />
 
       {many && (
         <>
@@ -315,7 +253,7 @@ export default function ArchivePhotoSlideshow({ photos }: { photos: VisitorExper
               <li key={photo.mediaId} className="shrink-0 snap-center">
                 <button
                   type="button"
-                  onClick={() => goTo(i, i < safeIndex ? -1 : 1)}
+                  onClick={() => goTo(i)}
                   aria-label={`Tampilkan foto ${i + 1}${photo.title ? `: ${photo.title}` : ""}`}
                   aria-current={active ? "true" : undefined}
                   className={`block h-16 w-20 overflow-hidden rounded-lg border-2 transition duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e9c67c] sm:h-20 sm:w-28 ${

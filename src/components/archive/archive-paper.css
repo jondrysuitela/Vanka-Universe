@@ -1,0 +1,142 @@
+/* ------------------------------------------------------------------------- */
+/* Private archive: photos printed on a sheet of old paper.                  */
+/* Each part sits on its own GPU layer (will-change), so the camera only     */
+/* moves already-painted layers instead of repainting the paper every frame. */
+/* ------------------------------------------------------------------------- */
+.archive-paper {
+  position: absolute;
+  inset: -700px;
+  background: #e8dbbd;
+  will-change: transform;
+}
+.archive-paper::before {
+  /* fine fibres and grain */
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.9;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .27  0 0 0 0 .16  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='turbulence' baseFrequency='.004 .09' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .25  0 0 0 .18 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+.archive-paper::after {
+  /* mottled, aged patches */
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  opacity: 0.75;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.0035' numOctaves='3' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .4  0 0 0 0 .2  0 0 0 1.1 -.42'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+}
+.archive-crease-v {
+  position: absolute;
+  top: -700px;
+  bottom: -700px;
+  width: 6px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(120, 90, 50, 0), rgba(120, 90, 50, 0.22) 45%, rgba(255, 250, 235, 0.55) 55%, rgba(255, 250, 235, 0));
+}
+.archive-crease-h {
+  position: absolute;
+  left: -700px;
+  right: -700px;
+  height: 6px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(120, 90, 50, 0), rgba(120, 90, 50, 0.2) 45%, rgba(255, 250, 235, 0.5) 55%, rgba(255, 250, 235, 0));
+}
+.archive-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+.archive-print {
+  position: absolute;
+  width: 520px;
+  padding: 18px 18px 0;
+  background: #fbf7ec;
+  box-shadow: 0 1px 2px rgba(60, 40, 10, 0.3), 0 26px 44px -20px rgba(60, 40, 10, 0.6);
+  filter: blur(2px) saturate(0.7) sepia(0.15);
+  opacity: 0.8;
+  transition: opacity 1s ease;
+  will-change: transform, opacity;
+}
+.archive-print.is-active {
+  filter: none;
+  opacity: 1;
+}
+.archive-print-photo {
+  position: relative;
+  height: 363px;
+  overflow: hidden;
+  background: #ece2cc;
+}
+.archive-print-photo::after {
+  /* light grain on the print */
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: overlay;
+  opacity: 0.3;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence baseFrequency='.9'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.archive-print-caption {
+  display: flex;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 8px;
+  font-family: var(--font-dancing), "Segoe Script", cursive;
+  font-size: 30px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #4a3720;
+}
+.archive-tape {
+  position: absolute;
+  width: 130px;
+  height: 32px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  background: repeating-linear-gradient(45deg, rgba(214, 190, 140, 0.75) 0 8px, rgba(230, 210, 165, 0.75) 8px 16px);
+}
+.archive-sketch {
+  position: absolute;
+  inset: -34px;
+  width: calc(100% + 68px);
+  height: calc(100% + 68px);
+  overflow: visible;
+  pointer-events: none;
+}
+.archive-sketch path,
+.archive-route {
+  fill: none;
+  stroke: #5b4128;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.archive-sketch path {
+  stroke: #6b4a28;
+  stroke-width: 2.2;
+  opacity: 0.75;
+}
+.archive-route {
+  stroke-width: 3;
+}
+.archive-dried {
+  filter: sepia(0.45) saturate(0.75) drop-shadow(1px 2px 1.5px rgba(70, 45, 15, 0.35));
+}
+.archive-ink {
+  fill: none;
+  stroke: #5b4128;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.archive-script {
+  font-family: var(--font-dancing), "Segoe Script", cursive;
+  fill: #5b4128;
+}

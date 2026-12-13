@@ -72,7 +72,7 @@ describe("ArchiveVisitorExperience", () => {
     expect(window.location.hash).toBe("#galeri");
     const img = container.querySelector("img") as HTMLImageElement;
     expect(img.getAttribute("src")).toBe(experienceMediaUrl(IMG));
-    expect(screen.getByText("Pantai")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pantai" })).toBeTruthy();
     expect(screen.getByText("Hari itu")).toBeTruthy();
     expect(screen.getByText("1 Januari 2020")).toBeTruthy();
 
@@ -175,7 +175,7 @@ describe("ArchiveVisitorExperience", () => {
 
     expect(await screen.findByText(ARCHIVE_VISITOR_MESSAGES.introFailed)).toBeTruthy();
     openArchive();
-    expect(screen.getByText("Pantai")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pantai" })).toBeTruthy();
   });
 
   it("goes back from the gallery to the intro", async () => {
@@ -184,13 +184,13 @@ describe("ArchiveVisitorExperience", () => {
 
     await screen.findByRole("heading", { level: 1, name: "Tentang Ibumu" });
     openArchive();
-    expect(screen.getByText("Pantai")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pantai" })).toBeTruthy();
 
     // The browser's back button (the hash leaves) returns to the intro.
     window.history.replaceState(null, "", "/");
     fireEvent.popState(window);
     expect(await screen.findByLabelText("Video pembuka arsip")).toBeTruthy();
-    expect(screen.queryByText("Pantai")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Pantai" })).toBeNull();
   });
 
   it("offers no 'Buka Arsip' when there are no memories", async () => {
