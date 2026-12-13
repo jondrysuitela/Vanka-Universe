@@ -6,6 +6,7 @@ import ConfirmDialog from "@/components/admin/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/ui/ToastProvider";
 import { autoSaveLabel, useAutoSave } from "@/components/admin/ui/useAutoSave";
 import { compressForUpload } from "@/lib/media/compress";
+import { titleFromFileName } from "@/lib/media/file-title";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 import {
   EMPTY_GALLERY_STATE,
@@ -28,6 +29,7 @@ import {
   unusedArchiveMedia,
   archiveMediaOnly,
   autoAddArchiveMedia,
+  fillEmptyTitles,
   galleryMediaIds,
   readSeenMedia,
   rememberSeenMedia,
@@ -441,7 +443,7 @@ export default function AdminArchiveGallery() {
     setUploadError(null);
     const pending = [...uploadSelected];
     const completed: SelectedUpload[] = [];
-    const uploadedMedia: { id: string; kind: UploadKind }[] = [];
+    const uploadedMedia: { id: string; kind: UploadKind; name: string }[] = [];
     const failed: string[] = [];
     setUploadProgress({ done: 0, total: pending.length, name: pending[0].name });
     try {
@@ -450,7 +452,8 @@ export default function AdminArchiveGallery() {
         try {
           const id = await uploadOne(selected);
           completed.push(selected);
-          uploadedMedia.push({ id, kind: selected.kind });
+          // The gallery title starts as the name the admin gave the file.
+          uploadedMedia.push({ id, kind: selected.kind, name: selected.name });
         } catch (error) {
           failed.push(
             `${selected.name}: ${error instanceof Error ? error.message : "Upload gagal."}`,
@@ -501,7 +504,7 @@ export default function AdminArchiveGallery() {
   }
 
   function handleAddPhoto(media: MediaFile) {
-    const result = addPhoto(gallery, media.id);
+    const result = addPhoto(gallery, media.id, titleFromFileName(media.name));
     if (!result.ok) {
       showToast({ title: "Sudah dipakai", message: "Media ini sudah ada di galeri.", type: "info" });
       return;
@@ -510,12 +513,23 @@ export default function AdminArchiveGallery() {
   }
 
   function handleAddVideo(media: MediaFile) {
-    const result = addVideo(gallery, media.id);
+    const result = addVideo(gallery, media.id, titleFromFileName(media.name));
     if (!result.ok) {
       showToast({ title: "Sudah dipakai", message: "Media ini sudah ada di arsip.", type: "info" });
       return;
     }
     setGallery(result.state);
+  }
+
+  function handleFillEmptyTitles() {
+    const result = fillEmptyTitles(gallery, mediaState.files);
+    if (result.filled === 0) return;
+    setGallery(result.state);
+    showToast({
+      title: "Judul diisi",
+      message: `${result.filled} judul kosong diisi dengan nama file dan tersimpan otomatis.`,
+      type: "success",
+    });
   }
 
   function handleSetIntro(mediaId: string | null) {
@@ -580,6 +594,7 @@ export default function AdminArchiveGallery() {
   // The pickers offer only private archive uploads, never birthday or music media.
   const { videos, images } = splitMedia(archiveMediaOnly(mediaState.files));
   const unusedArchive = unusedArchiveMedia(gallery, mediaState.files);
+  const emptyTitles = fillEmptyTitles(gallery, mediaState.files).filled;
   const introMedia = gallery.introMediaId
     ? mediaState.files.find((f) => f.id === gallery.introMediaId) ?? null
     : null;
@@ -995,6 +1010,20 @@ export default function AdminArchiveGallery() {
             </p>
           )}
         </div>
+        {emptyTitles > 0 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#f6d77a]/25 bg-[#f6d77a]/5 px-4 py-3">
+            <p className="text-sm text-[#fdf3d8]/80">
+              {emptyTitles} foto/video belum punya judul.
+            </p>
+            <button
+              type="button"
+              onClick={handleFillEmptyTitles}
+              className="rounded-lg border border-[#f6d77a]/45 px-3 py-1.5 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10"
+            >
+              Isi judul dari nama file
+            </button>
+          </div>
+        )}
 
         {gallery.videos.length === 0 && gallery.photos.length === 0 ? (
           <p className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-[#fdf3d8]/70">

@@ -71,6 +71,9 @@ describe("AdminArchiveGallery", () => {
     expect(puts[0].introMediaId).toBe(INTRO);
     expect(puts[0].videos.map((item) => item.mediaId)).toEqual([VIDEO]);
     expect(puts[0].photos.map((item) => item.mediaId)).toEqual([PHOTO]);
+    // Titled with the name the admin gave each file.
+    expect(puts[0].photos.map((item) => (item as { title?: string }).title)).toEqual(["pantai"]);
+    expect(puts[0].videos.map((item) => (item as { title?: string }).title)).toEqual(["liburan"]);
     expect(calls.filter((call) => call.init?.method === "PUT")).toHaveLength(1);
 
     expect(screen.queryByRole("button", { name: "Simpan ke Server" })).toBeNull();

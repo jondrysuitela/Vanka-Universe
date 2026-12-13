@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   GALLERY_URL,
   MEDIA_URL,
+  EMPTY_GALLERY_STATE,
   addAllMedia,
+  fillEmptyTitles,
   autoAddArchiveMedia,
   galleryMediaIds,
   readSeenMedia,
@@ -378,6 +380,40 @@ describe("bulk-adding archive uploads", () => {
     expect(result.state.photos[0].title).toBe("Ada");
     expect(result.state.videos.map((v) => v.mediaId)).toEqual([VID]);
     expect(start.photos).toHaveLength(1);
+  });
+});
+
+describe("titles from file names", () => {
+  it("titles a new gallery entry with its file name, without the extension", () => {
+    const result = addAllMedia(EMPTY_GALLERY_STATE, [
+      { id: IMG_A, kind: "image", name: "Ibu di dapur.jpg" },
+      { id: VID, kind: "video", name: "Liburan 2019.mp4" },
+      { id: IMG_B, kind: "image", name: "Foto lama-scrapbook.jpg" },
+      { id: "x", kind: "image" },
+    ]);
+    expect(result.state.photos.map((p) => p.title)).toEqual(["Ibu di dapur", "Foto lama", ""]);
+    expect(result.state.videos.map((v) => v.title)).toEqual(["Liburan 2019"]);
+  });
+
+  it("fills only the empty titles and keeps the ones already written", () => {
+    const start: GalleryState = {
+      introMediaId: null,
+      photos: [
+        { mediaId: IMG_A, title: "", description: "", memoryDate: null },
+        { mediaId: IMG_B, title: "Sudah ada", description: "", memoryDate: null },
+      ],
+      videos: [{ mediaId: VID, title: "  ", description: "", memoryDate: null }],
+    };
+    const files = [
+      { id: IMG_A, name: "Pernikahan.jpeg" },
+      { id: IMG_B, name: "Lain.jpg" },
+      { id: VID, name: "Wisuda.mp4" },
+    ];
+    const result = fillEmptyTitles(start, files);
+    expect(result.filled).toBe(2);
+    expect(result.state.photos.map((p) => p.title)).toEqual(["Pernikahan", "Sudah ada"]);
+    expect(result.state.videos[0].title).toBe("Wisuda");
+    expect(fillEmptyTitles(result.state, files)).toEqual({ state: result.state, filled: 0 });
   });
 });
 

@@ -84,15 +84,15 @@ describe("AdminMediaPage", () => {
     return file;
   }
 
-  const pick = (file: File) =>
-    fireEvent.change(screen.getByLabelText("Pilih file media"), { target: { files: [file] } });
+  const pick = (...files: File[]) =>
+    fireEvent.change(screen.getByLabelText("Pilih file media"), { target: { files } });
 
   it("says the photo cannot be read when the phone does not hand over its bytes", async () => {
     const { uploads } = openPicker(() => ({ status: 201 }));
     pick(photo(8, () => Promise.reject(new DOMException("gone", "NotReadableError"))));
 
     expect(await screen.findByText(/Foto tidak bisa dibaca dari perangkat ini/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Simpan ke Server" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /File ke Server/ })).toBeNull();
     expect(uploads()).toHaveLength(0);
   });
 
@@ -100,7 +100,7 @@ describe("AdminMediaPage", () => {
     const { uploads } = openPicker(() => ({ status: 201 }));
     const size = 5 * 1024 * 1024;
     pick(photo(1, async () => new ArrayBuffer(size), "image/gif", "besar.gif"));
-    fireEvent.click(await screen.findByRole("button", { name: "Simpan ke Server" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unggah 1 File ke Server" }));
 
     expect(await screen.findByText(/Server menerima maksimal 4\.4 MB per unggahan/)).toBeTruthy();
     expect(uploads()).toHaveLength(0);
@@ -112,7 +112,7 @@ describe("AdminMediaPage", () => {
     });
     crop.fails = true;
     pick(photo(1, async () => new ArrayBuffer(2048)));
-    fireEvent.click(await screen.findByRole("button", { name: "Simpan ke Server" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unggah 1 File ke Server" }));
 
     expect(await screen.findByText(/Koneksi terputus saat mengunggah \(2\.0 KB\)/)).toBeTruthy();
     await waitFor(() => expect(uploads()).toHaveLength(1));
@@ -125,8 +125,8 @@ describe("AdminMediaPage", () => {
     const { uploads } = openPicker(() => ({ status: 500 }));
     pick(photo(1, async () => new ArrayBuffer(2048)));
 
-    expect(await screen.findByText(/di-crop ke frame 4:5/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Simpan ke Server" }));
+    expect(await screen.findByText(/hp\.jpg · .* · di-crop ke frame 4:5/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Unggah 1 File ke Server" }));
     await waitFor(() => expect(uploads()).toHaveLength(1));
     expect(sentName(uploads()[0])).toBe("auto-0.5.jpg");
   });
@@ -135,8 +135,72 @@ describe("AdminMediaPage", () => {
     const { uploads } = openPicker(() => ({ status: 500 }));
     pick(photo(1, async () => new ArrayBuffer(2048)));
     fireEvent.click(await screen.findByRole("button", { name: "Gunakan foto asli" }));
-    fireEvent.click(screen.getByRole("button", { name: "Simpan ke Server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unggah 1 File ke Server" }));
     await waitFor(() => expect(uploads()).toHaveLength(1));
     expect(sentName(uploads()[0])).toBe("hp.jpg");
+  });
+
+  it("uploads several files in one go, each titled with its own file name", async () => {
+    const { uploads } = openPicker(() => ({ status: 500 }));
+    pick(
+      photo(1, async () => new ArrayBuffer(10), "image/jpeg", "Pantai Kuta.jpg"),
+      photo(1, async () => new ArrayBuffer(10), "image/png", "Ulang tahun ke-1.png"),
+    );
+
+    const first = (await screen.findByLabelText("Judul Pantai Kuta.jpg")) as HTMLInputElement;
+    expect(first.value).toBe("Pantai Kuta");
+    const second = screen.getByLabelText("Judul Ulang tahun ke-1.png") as HTMLInputElement;
+    expect(second.value).toBe("Ulang tahun ke-1");
+    fireEvent.change(second, { target: { value: "Ulang tahun pertama" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Unggah 2 File ke Server" }));
+    await waitFor(() => expect(uploads()).toHaveLength(2));
+    const titles = uploads().map((call) => (call.init?.body as FormData).get("title"));
+    expect(titles).toEqual(["Pantai Kuta", "Ulang tahun pertama"]);
+  });
+
+  it("keeps failed files in the list and removes the uploaded ones", async () => {
+    let n = 0;
+    const { uploads } = openPicker(() => {
+      n += 1;
+      return n === 1
+        ? {
+            status: 201,
+            body: {
+              data: {
+                id: "33333333-3333-4333-8333-333333333333",
+                name: "a.jpg",
+                mime: "image/jpeg",
+                kind: "image",
+                size: 4,
+                createdAt: "2026-12-01T00:00:00.000Z",
+                collection: "birthday",
+                title: "A",
+              },
+            },
+          }
+        : { status: 422, body: { error: { message: "Isi file tidak cocok." } } };
+    });
+    pick(
+      photo(1, async () => new ArrayBuffer(10), "image/jpeg", "A.jpg"),
+      photo(1, async () => new ArrayBuffer(10), "image/jpeg", "B.jpg"),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Unggah 2 File ke Server" }));
+    await waitFor(() => expect(uploads()).toHaveLength(2));
+
+    expect(await screen.findByText(/Gagal mengunggah 1 file:\s*B\.jpg: Isi file tidak cocok\./)).toBeTruthy();
+    expect(screen.queryByLabelText("Judul A.jpg")).toBeNull();
+    expect(screen.getByLabelText("Judul B.jpg")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Unggah 1 File ke Server" })).toBeTruthy();
+  });
+
+  it("skips a file it cannot use and still adds the others", async () => {
+    openPicker(() => ({ status: 500 }));
+    pick(
+      photo(1, async () => new ArrayBuffer(10), "image/jpeg", "Bagus.jpg"),
+      new File(["x"], "dokumen.pdf", { type: "application/pdf" }),
+    );
+    expect(await screen.findByLabelText("Judul Bagus.jpg")).toBeTruthy();
+    expect(screen.getByText(/File dilewati:\s*dokumen\.pdf: Tipe file tidak didukung/)).toBeTruthy();
   });
 });

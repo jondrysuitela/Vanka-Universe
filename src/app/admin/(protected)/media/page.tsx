@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_LETTER_DRAFT,
   EMPTY_LETTER_DRAFT,
@@ -15,19 +15,19 @@ import { saveLetterEnsuringEdition } from "@/lib/birthday/letter-sync";
 import {
   MAX_FUNCTION_UPLOAD_BYTES,
   compressForUpload,
-  describeSavings,
   readIntoMemory,
 } from "@/lib/media/compress";
 import { createScrapbookCrop, detectCropPosition } from "@/lib/media/crop-image";
+import { MEDIA_TITLE_MAX, titleFromFileName } from "@/lib/media/file-title";
 import ScrapbookImageCropper from "@/components/admin/media/ScrapbookImageCropper";
 
 /**
  * Pustaka Media — upload photos/videos to the private local server store.
  *
  * No mock data. File type (magic bytes), size limits, authentication, and the
- * private (non-`public/`) store are unchanged. Uploads can carry an optional
- * Judul ("title") dan Keterangan ("description") which are stored with the
- * record; saved images in the birthday pool can be set as the opening
+ * private (non-`public/`) store are unchanged. Several files can be picked and
+ * uploaded in one go; each carries its own Judul ("title", taken from the file
+ * name to start with) dan Keterangan ("description"), stored with the record; saved images in the birthday pool can be set as the opening
  * thumbnail of the birthday experience (written into the edition's browser
  * draft, then sent to the server from "Tulis Surat" when final).
  */
@@ -123,6 +123,7 @@ function validateFile(file: File): { kind: MediaKind } | { error: string } {
 }
 
 interface SelectedFile {
+  id: string;
   file: File;
   uploadFile?: File;
   name: string;
@@ -130,6 +131,13 @@ interface SelectedFile {
   kind: MediaKind;
   url: string;
   uploadUrl?: string;
+  title: string;
+  description: string;
+}
+
+function revokeUrls(item: SelectedFile) {
+  URL.revokeObjectURL(item.url);
+  if (item.uploadUrl) URL.revokeObjectURL(item.uploadUrl);
 }
 
 interface SavedMedia {
@@ -160,36 +168,38 @@ async function autoCrop(file: File): Promise<File | null> {
 
 export default function AdminMediaPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [selected, setSelected] = useState<SelectedFile | null>(null);
-  const [cropOpen, setCropOpen] = useState(false);
+  const [selected, setSelected] = useState<SelectedFile[]>([]);
+  /** The file whose crop dialog is open. */
+  const [cropId, setCropId] = useState<string | null>(null);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-
-  // Optional upload-time metadata (judul + keterangan).
-  const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadDescription, setUploadDescription] = useState("");
 
   const [saved, setSaved] = useState<SavedMedia[]>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const { showToast } = useToast();
 
-  // Keep the original and crop preview URLs alive independently.
+  // Free the previews still on screen when the page goes away.
+  const selectedRef = useRef(selected);
   useEffect(() => {
-    const url = selected?.url;
-    return () => {
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [selected?.url]);
+    selectedRef.current = selected;
+  }, [selected]);
+  useEffect(() => () => selectedRef.current.forEach(revokeUrls), []);
 
-  useEffect(() => {
-    const url = selected?.uploadUrl;
-    return () => {
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [selected?.uploadUrl]);
+  function updateSelected(id: string, change: Partial<SelectedFile>) {
+    setSelected((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  }
+
+  function removeSelected(id: string) {
+    setSelected((current) => {
+      const item = current.find((entry) => entry.id === id);
+      if (item) revokeUrls(item);
+      return current.filter((entry) => entry.id !== id);
+    });
+  }
 
   // Load already-stored media (private endpoint; needs an admin session).
   useEffect(() => {
@@ -211,87 +221,94 @@ export default function AdminMediaPage() {
     };
   }, []);
 
+  /**
+   * Adds the picked files to the list, each read, checked and (photos)
+   * cropped to the frame. A file that cannot be used is reported by name; the
+   * others are still added.
+   */
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const input = event.target;
-    const picked = input.files?.[0];
-    if (!picked) return;
+    const picked = Array.from(input.files ?? []);
+    if (picked.length === 0) return;
 
-    const result = validateFile(picked);
-    if ("error" in result) {
-      input.value = "";
-      setPickerError(result.error);
-      return;
-    }
-
-    let file: File;
-    let cropped: File | null = null;
     setPickerError(null);
+    setSaveError(null);
     setPreparing(true);
+    const accepted: SelectedFile[] = [];
+    const rejected: string[] = [];
     try {
-      file = result.kind === "image" ? await readIntoMemory(picked) : picked;
-      if (result.kind === "image") cropped = await autoCrop(file);
-    } catch {
-      setPickerError(
-        "Foto tidak bisa dibaca dari perangkat ini. Jika foto tersimpan di cloud (Google Photos/iCloud), unduh dulu ke galeri, lalu pilih lagi.",
-      );
-      return;
+      for (const original of picked) {
+        const result = validateFile(original);
+        if ("error" in result) {
+          rejected.push(`${original.name}: ${result.error}`);
+          continue;
+        }
+        let file: File;
+        try {
+          file = result.kind === "image" ? await readIntoMemory(original) : original;
+        } catch {
+          rejected.push(
+            `${original.name}: Foto tidak bisa dibaca dari perangkat ini. Jika foto tersimpan di cloud (Google Photos/iCloud), unduh dulu ke galeri, lalu pilih lagi.`,
+          );
+          continue;
+        }
+        const cropped = result.kind === "image" ? await autoCrop(file) : null;
+        accepted.push({
+          id: crypto.randomUUID(),
+          file,
+          name: file.name,
+          size: file.size,
+          kind: result.kind,
+          url: URL.createObjectURL(file),
+          ...(cropped ? { uploadFile: cropped, uploadUrl: URL.createObjectURL(cropped) } : {}),
+          title: titleFromFileName(file.name),
+          description: "",
+        });
+      }
     } finally {
       // Allow re-selecting the same file name/content later.
       input.value = "";
       setPreparing(false);
     }
 
-    setSaveError(null);
-    // Local-only preview until the user explicitly saves.
-    setSelected({
-      file,
-      name: file.name,
-      size: file.size,
-      kind: result.kind,
-      url: URL.createObjectURL(file),
-      ...(cropped ? { uploadFile: cropped, uploadUrl: URL.createObjectURL(cropped) } : {}),
-    });
-    setCropOpen(false);
+    setSelected((current) => [...current, ...accepted]);
+    if (rejected.length > 0) setPickerError(`File dilewati:\n${rejected.join("\n")}`);
   }
 
   function clearSelection() {
-    setSelected(null);
-    setCropOpen(false);
+    selected.forEach(revokeUrls);
+    setSelected([]);
+    setCropId(null);
     setPickerError(null);
     setSaveError(null);
-    setUploadTitle("");
-    setUploadDescription("");
+    setProgress(null);
     setPickerOpen(false);
   }
 
-  async function handleSave() {
-    if (!selected || saving) return;
-    setSaving(true);
-    setSaveError(null);
+  /** Uploads one file; returns the stored record or throws with a message for the admin. */
+  async function uploadOne(item: SelectedFile): Promise<SavedMedia> {
     let sentBytes: number | null = null;
     try {
       // Shrink photos in the browser first: a camera-sized JPEG becomes a
       // modest, still-sharp file, so every grid that renders it stays light.
       // Videos and GIFs pass through unchanged (see `lib/media/compress.ts`).
-      const shrunk = await compressForUpload(selected.uploadFile ?? selected.file, selected.kind);
-      if (shrunk.file.size > MAX_IMAGE_BYTES && selected.kind === "image") {
-        setSaveError("Ukuran foto hasil crop masih melebihi 10 MB.");
-        return;
+      const shrunk = await compressForUpload(item.uploadFile ?? item.file, item.kind);
+      if (shrunk.file.size > MAX_IMAGE_BYTES && item.kind === "image") {
+        throw new Error("Ukuran foto hasil crop masih melebihi 10 MB.");
       }
       if (shrunk.file.size > MAX_FUNCTION_UPLOAD_BYTES) {
-        setSaveError(
+        throw new Error(
           `File masih ${formatBytes(shrunk.file.size)}. Server menerima maksimal ${formatBytes(
             MAX_FUNCTION_UPLOAD_BYTES,
           )} per unggahan. Perkecil file ini dulu.`,
         );
-        return;
       }
       sentBytes = shrunk.file.size;
 
       const form = new FormData();
       form.append("file", shrunk.file, shrunk.file.name);
-      form.append("title", uploadTitle);
-      form.append("description", uploadDescription);
+      form.append("title", item.title);
+      form.append("description", item.description);
       const res = await fetch("/api/media", {
         method: "POST",
         headers: { "x-vanka-request": "1" },
@@ -301,38 +318,74 @@ export default function AdminMediaPage() {
         | { data?: SavedMedia; error?: { message?: string } }
         | null;
       if (!res.ok || !body?.data) {
-        setSaveError(body?.error?.message ?? "Gagal menyimpan file ke server.");
-        return;
+        throw new Error(body?.error?.message ?? "Gagal menyimpan file ke server.");
       }
-
-      setSaved((prev) => [body.data as SavedMedia, ...prev]);
-      clearSelection();
-      const savings = describeSavings(shrunk);
-      showToast({
-        title: "Tersimpan",
-        message: savings
-          ? `File tersimpan di penyimpanan aman (R2) · dikompres ${savings}.`
-          : "File tersimpan di penyimpanan aman (R2).",
-        type: "success",
-      });
-    } catch {
-      setSaveError(
+      return body.data;
+    } catch (error) {
+      if (error instanceof Error && !(error instanceof TypeError)) throw error;
+      throw new Error(
         sentBytes === null
           ? "File gagal disiapkan di browser. Coba pilih file lagi."
           : `Koneksi terputus saat mengunggah (${formatBytes(sentBytes)}). Periksa internet, lalu coba lagi.`,
       );
+    }
+  }
+
+  /**
+   * Uploads the list one file after another. Uploaded files leave the list;
+   * failed ones stay, with the reason, so they can be sent again.
+   */
+  async function handleSave() {
+    if (selected.length === 0 || saving || preparing) return;
+    setSaving(true);
+    setSaveError(null);
+    const pending = [...selected];
+    const failed: string[] = [];
+    let uploaded = 0;
+    try {
+      for (const [index, item] of pending.entries()) {
+        setProgress({ done: index, total: pending.length });
+        try {
+          const record = await uploadOne(item);
+          uploaded += 1;
+          setSaved((prev) => [record, ...prev]);
+          removeSelected(item.id);
+        } catch (error) {
+          failed.push(`${item.name}: ${error instanceof Error ? error.message : "Upload gagal."}`);
+        }
+      }
     } finally {
       setSaving(false);
+      setProgress(null);
+    }
+
+    if (uploaded > 0) {
+      showToast({
+        title: "Tersimpan",
+        message: `${uploaded} file tersimpan di penyimpanan aman (R2).`,
+        type: "success",
+      });
+    }
+    if (failed.length > 0) {
+      setSaveError(`Gagal mengunggah ${failed.length} file:\n${failed.join("\n")}`);
+    } else {
+      setPickerOpen(false);
+      setPickerError(null);
     }
   }
 
   function applyCrop(file: File) {
-    setSelected((current) =>
-      current
-        ? { ...current, uploadFile: file, uploadUrl: URL.createObjectURL(file) }
-        : current,
-    );
-    setCropOpen(false);
+    const item = selected.find((entry) => entry.id === cropId);
+    if (item) {
+      if (item.uploadUrl) URL.revokeObjectURL(item.uploadUrl);
+      updateSelected(item.id, { uploadFile: file, uploadUrl: URL.createObjectURL(file) });
+    }
+    setCropId(null);
+  }
+
+  function keepOriginal(item: SelectedFile) {
+    if (item.uploadUrl) URL.revokeObjectURL(item.uploadUrl);
+    updateSelected(item.id, { uploadFile: undefined, uploadUrl: undefined });
   }
 
   /** The photo awaiting confirmation, or null when no dialog is open. */
@@ -426,6 +479,8 @@ export default function AdminMediaPage() {
     }
   }
 
+  const cropTarget = selected.find((item) => item.id === cropId && item.kind === "image") ?? null;
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -452,17 +507,23 @@ export default function AdminMediaPage() {
             <h2 className="text-lg font-display tracking-wider text-[#fdf3d8]">Pilih File Media</h2>
             <p className="text-xs text-[#fdf3d8]/60">
               Gambar (JPEG, PNG, WebP, GIF) maks 10 MB · Video MP4 maks {formatBytes(MAX_VIDEO_BYTES)}. Tipe nyata diperiksa
-              ulang oleh server sebelum disimpan. Foto JPEG, PNG, dan WebP bisa di-crop ke rasio
-              scrapbook 4:5 sebelum upload.
+              ulang oleh server sebelum disimpan. Pilih beberapa file sekaligus; foto JPEG, PNG, dan
+              WebP otomatis di-crop ke rasio scrapbook 4:5 dan bisa diatur ulang sebelum upload.
             </p>
           </div>
 
           <label className="flex w-full cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/20 px-4 py-6 text-sm text-[#fdf3d8]/80 transition-colors hover:border-[#f6d77a]/60 hover:text-[#fdf3d8] focus-within:border-[#f6d77a]/60">
-            <span>Klik untuk memilih file dari perangkat…</span>
+            <span>
+              {selected.length > 0
+                ? "Tambah file lagi…"
+                : "Klik untuk memilih file dari perangkat (bisa beberapa sekaligus)…"}
+            </span>
             <input
               type="file"
               accept={ACCEPT}
+              multiple
               onChange={handleFileChange}
+              disabled={saving || preparing}
               className="sr-only"
               aria-label="Pilih file media"
             />
@@ -475,150 +536,140 @@ export default function AdminMediaPage() {
           )}
 
           {pickerError && (
-            <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <p role="alert" className="whitespace-pre-line rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
               {pickerError}
             </p>
           )}
 
-          {selected ? (
+          {selected.length > 0 && (
             <div className="space-y-4">
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/40">
-                <div className="flex items-center justify-center">
-                  {selected.kind === "image" ? (
-                    // Blob object URL: next/image cannot optimize it, so a plain
-                    // <img> is used deliberately for the local preview.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={selected.uploadUrl ?? selected.url}
-                      alt={`Pratinjau gambar ${selected.name}`}
-                      className={`max-h-80 w-auto object-contain ${selected.uploadFile ? "aspect-[4/5]" : ""}`}
-                    />
-                  ) : (
-                    <video
-                      src={selected.url}
-                      controls
-                      preload="metadata"
-                      aria-label={`Pratinjau video ${selected.name}`}
-                      className="max-h-80 w-full object-contain"
-                    />
-                  )}
-                </div>
-              </div>
-
-              {selected.kind === "image" && selected.file.type !== "image/gif" && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setCropOpen(true)}
-                    className="rounded-lg border border-[#f6d77a]/45 px-4 py-2 text-sm text-[#f6d77a] transition hover:bg-[#f6d77a]/10"
+              <p className="text-xs text-[#fdf3d8]/60">
+                {selected.length} file siap diupload. Judul diambil dari nama file; ubah bila perlu.
+                Foto sudah di-crop ke frame 4:5; foto asli di perangkat tidak diubah.
+              </p>
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {selected.map((item) => (
+                  <li
+                    key={item.id}
+                    className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-3"
                   >
-                    {selected.uploadFile ? "Atur ulang crop 4:5" : "Crop untuk scrapbook 4:5"}
-                  </button>
-                  {selected.uploadFile && (
+                    <div className="flex items-center justify-center overflow-hidden rounded-xl bg-black/40">
+                      {item.kind === "image" ? (
+                        // Blob object URL: next/image cannot optimize it, so a plain
+                        // <img> is used deliberately for the local preview.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.uploadUrl ?? item.url}
+                          alt={`Pratinjau gambar ${item.name}`}
+                          className={`max-h-56 w-auto object-contain ${item.uploadFile ? "aspect-[4/5]" : ""}`}
+                        />
+                      ) : (
+                        <video
+                          src={item.url}
+                          controls
+                          preload="metadata"
+                          aria-label={`Pratinjau video ${item.name}`}
+                          className="max-h-56 w-full object-contain"
+                        />
+                      )}
+                    </div>
+                    <p className="break-all text-xs text-[#fdf3d8]/60">
+                      {item.name} · {formatBytes(item.uploadFile?.size ?? item.size)} ·{" "}
+                      {item.kind === "image" ? "Gambar" : "Video"}
+                      {item.uploadFile ? " · di-crop ke frame 4:5" : ""}
+                    </p>
+
+                    {item.kind === "image" && item.file.type !== "image/gif" && (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setCropId(item.id)}
+                          disabled={saving}
+                          className="rounded-lg border border-[#f6d77a]/45 px-3 py-1.5 text-xs text-[#f6d77a] transition hover:bg-[#f6d77a]/10 disabled:opacity-50"
+                        >
+                          {item.uploadFile ? "Atur ulang crop 4:5" : "Crop untuk scrapbook 4:5"}
+                        </button>
+                        {item.uploadFile && (
+                          <button
+                            type="button"
+                            onClick={() => keepOriginal(item)}
+                            disabled={saving}
+                            className="text-xs text-[#fdf3d8]/65 underline underline-offset-4 hover:text-[#fdf3d8]"
+                          >
+                            Gunakan foto asli
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <label className="block">
+                      <span className="mb-1 block text-xs text-[#fdf3d8]/70">Judul</span>
+                      <input
+                        type="text"
+                        value={item.title}
+                        onChange={(event) => updateSelected(item.id, { title: event.target.value })}
+                        maxLength={MEDIA_TITLE_MAX}
+                        disabled={saving}
+                        className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-[#fdf3d8] placeholder:text-[#fdf3d8]/40 focus:border-[#f6d77a]/60 focus:outline-none"
+                        aria-label={`Judul ${item.name}`}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs text-[#fdf3d8]/70">Keterangan (opsional)</span>
+                      <textarea
+                        value={item.description}
+                        onChange={(event) => updateSelected(item.id, { description: event.target.value })}
+                        maxLength={5000}
+                        rows={2}
+                        disabled={saving}
+                        placeholder="Cerita singkat di balik foto atau video ini…"
+                        className="w-full resize-y rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-[#fdf3d8] placeholder:text-[#fdf3d8]/40 focus:border-[#f6d77a]/60 focus:outline-none"
+                        aria-label={`Keterangan ${item.name}`}
+                      />
+                    </label>
                     <button
                       type="button"
-                      onClick={() =>
-                        setSelected((current) =>
-                          current ? { ...current, uploadFile: undefined, uploadUrl: undefined } : current,
-                        )
-                      }
-                      className="text-sm text-[#fdf3d8]/65 underline underline-offset-4 hover:text-[#fdf3d8]"
+                      onClick={() => removeSelected(item.id)}
+                      disabled={saving}
+                      className="text-xs text-red-200/80 underline underline-offset-4 hover:text-red-100 disabled:opacity-50"
+                      aria-label={`Keluarkan ${item.name} dari daftar`}
                     >
-                      Gunakan foto asli
+                      Keluarkan dari daftar
                     </button>
-                  )}
-                </div>
-              )}
-
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-[#fdf3d8]/85 space-y-1">
-                <p className="break-all">
-                  <span className="text-[#fdf3d8]/60">Nama file:</span> {selected.name}
-                </p>
-                <p>
-                  <span className="text-[#fdf3d8]/60">Ukuran:</span>{" "}
-                  {formatBytes(selected.uploadFile?.size ?? selected.size)}
-                </p>
-                <p>
-                  <span className="text-[#fdf3d8]/60">Jenis:</span>{" "}
-                  {selected.kind === "image" ? "Gambar" : "Video"}
-                </p>
-                <p className="pt-1 font-medium text-[#f6d77a]">
-                  {selected.uploadFile
-                    ? "Foto di-crop ke frame 4:5 dan siap diupload. Foto asli di perangkat tidak diubah."
-                    : "Pratinjau sementara — belum tersimpan"}
-                </p>
-              </div>
-
-              <div className="grid gap-3">
-                <label className="block">
-                  <span className="mb-1 block text-xs text-[#fdf3d8]/70">Judul (opsional)</span>
-                  <input
-                    type="text"
-                    value={uploadTitle}
-                    onChange={(event) => setUploadTitle(event.target.value)}
-                    maxLength={200}
-                    placeholder="Mis. Senyum pertama Vanka"
-                    className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-[#fdf3d8] placeholder:text-[#fdf3d8]/40 focus:border-[#f6d77a]/60 focus:outline-none"
-                    aria-label="Judul media"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs text-[#fdf3d8]/70">Keterangan (opsional)</span>
-                  <textarea
-                    value={uploadDescription}
-                    onChange={(event) => setUploadDescription(event.target.value)}
-                    maxLength={5000}
-                    rows={3}
-                    placeholder="Cerita singkat di balik foto atau video ini…"
-                    className="w-full resize-y rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-[#fdf3d8] placeholder:text-[#fdf3d8]/40 focus:border-[#f6d77a]/60 focus:outline-none"
-                    aria-label="Keterangan media"
-                  />
-                </label>
-              </div>
-
-              {saveError && (
-                <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-                  {saveError}
-                </p>
-              )}
-
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={saving || preparing}
-                  className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] px-6 py-2.5 text-sm font-semibold text-[#050814] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a] disabled:opacity-50"
-                >
-                  {saving ? "Menyimpan…" : "Simpan ke Server"}
-                </button>
-                <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 px-6 py-2.5 text-sm text-[#fdf3d8]/90 transition-colors hover:bg-white/5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#f6d77a]">
-                  Ganti File
-                  <input
-                    type="file"
-                    accept={ACCEPT}
-                    onChange={handleFileChange}
-                    className="sr-only"
-                    aria-label="Ganti file media"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={clearSelection}
-                  className="rounded-lg border border-white/15 px-6 py-2.5 text-sm text-[#fdf3d8]/90 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a]"
-                >
-                  Batal
-                </button>
-              </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ) : (
+          )}
+
+          {saveError && (
+            <p role="alert" className="whitespace-pre-line rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+              {saveError}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {selected.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={saving || preparing}
+                className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] px-6 py-2.5 text-sm font-semibold text-[#050814] transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a] disabled:opacity-50"
+              >
+                {saving
+                  ? `Mengunggah ${(progress?.done ?? 0) + 1}/${progress?.total ?? selected.length}…`
+                  : `Unggah ${selected.length} File ke Server`}
+              </button>
+            )}
             <button
               type="button"
               onClick={clearSelection}
-              className="rounded-lg border border-white/15 px-6 py-2.5 text-sm text-[#fdf3d8]/90 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a]"
+              disabled={saving}
+              className="rounded-lg border border-white/15 px-6 py-2.5 text-sm text-[#fdf3d8]/90 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6d77a] disabled:opacity-50"
             >
               Batal
             </button>
-          )}
+          </div>
         </div>
       )}
 
@@ -698,10 +749,10 @@ export default function AdminMediaPage() {
         )}
       </section>
 
-      {cropOpen && selected?.kind === "image" && selected.file.type !== "image/gif" && (
+      {cropTarget && (
         <ScrapbookImageCropper
-          file={selected.file}
-          onCancel={() => setCropOpen(false)}
+          file={cropTarget.file}
+          onCancel={() => setCropId(null)}
           onApply={applyCrop}
         />
       )}

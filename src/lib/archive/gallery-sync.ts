@@ -1,4 +1,5 @@
 import { type FetchLike, MUTATION_HEADER } from "@/lib/archive/archive-sync";
+import { titleFromFileName } from "@/lib/media/file-title";
 
 export type { FetchLike };
 
@@ -193,31 +194,62 @@ export type AddMediaResult =
   | { ok: false; reason: "used" };
 
 /** Append a photo; refuses a duplicate intro or gallery item. */
-export function addPhoto(state: GalleryState, mediaId: string): AddMediaResult {
+export function addPhoto(state: GalleryState, mediaId: string, title = ""): AddMediaResult {
   if (isMediaUsed(state, mediaId)) return { ok: false, reason: "used" };
   return {
     ok: true,
     state: {
       ...state,
-      photos: [...state.photos, { mediaId, title: "", description: "", memoryDate: null }],
+      photos: [...state.photos, { mediaId, title, description: "", memoryDate: null }],
     },
   };
 }
 
-export function addVideo(state: GalleryState, mediaId: string): AddMediaResult {
+export function addVideo(state: GalleryState, mediaId: string, title = ""): AddMediaResult {
   if (isMediaUsed(state, mediaId)) return { ok: false, reason: "used" };
   return {
     ok: true,
     state: {
       ...state,
-      videos: [...state.videos, { mediaId, title: "", description: "", memoryDate: null }],
+      videos: [...state.videos, { mediaId, title, description: "", memoryDate: null }],
     },
   };
 }
 
-/** Add one media file to the gallery under its own kind (image → photo, video → video). */
-export function addMedia(state: GalleryState, media: Pick<MediaFile, "id" | "kind">): AddMediaResult {
-  return media.kind === "video" ? addVideo(state, media.id) : addPhoto(state, media.id);
+/** A gallery entry for a file being added: titled with the file's own name. */
+type AddableMedia = Pick<MediaFile, "id" | "kind"> & { name?: string };
+
+/**
+ * Add one media file to the gallery under its own kind (image → photo, video →
+ * video). Its title starts as the file's name, without the extension.
+ */
+export function addMedia(state: GalleryState, media: AddableMedia): AddMediaResult {
+  const title = media.name ? titleFromFileName(media.name) : "";
+  return media.kind === "video"
+    ? addVideo(state, media.id, title)
+    : addPhoto(state, media.id, title);
+}
+
+/**
+ * Gives every photo and video that has no title the name of its file. Titles
+ * already written are kept. `filled` counts the entries that changed.
+ */
+export function fillEmptyTitles(
+  state: GalleryState,
+  files: ReadonlyArray<Pick<MediaFile, "id" | "name">>,
+): { state: GalleryState; filled: number } {
+  const names = new Map(files.map((file) => [file.id, file.name]));
+  let filled = 0;
+  const fill = (item: GalleryItemState): GalleryItemState => {
+    const name = names.get(item.mediaId);
+    if (item.title.trim() !== "" || !name) return item;
+    const title = titleFromFileName(name);
+    if (title === "") return item;
+    filled += 1;
+    return { ...item, title };
+  };
+  const next = { ...state, photos: state.photos.map(fill), videos: state.videos.map(fill) };
+  return { state: filled > 0 ? next : state, filled };
 }
 
 /**
@@ -282,7 +314,7 @@ export function rememberSeenMedia(
 /** Append every file in `files` that is not used yet, in order. */
 export function addAllMedia(
   state: GalleryState,
-  files: ReadonlyArray<Pick<MediaFile, "id" | "kind">>,
+  files: ReadonlyArray<AddableMedia>,
 ): { state: GalleryState; added: number } {
   let next = state;
   let added = 0;
