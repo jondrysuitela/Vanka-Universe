@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { isTrackedPath, pageLabel, parseUserAgent, visitSource } from "@/lib/visits/classify";
+import {
+  groupByVisitor,
+  isTrackedPath,
+  pageDescription,
+  pageLabel,
+  parseUserAgent,
+  visitSource,
+} from "@/lib/visits/classify";
 
 const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
@@ -67,5 +74,36 @@ describe("isTrackedPath / pageLabel", () => {
     expect(pageLabel("/")).toBe("Halaman depan");
     expect(pageLabel("/arsip-ibu")).toBe("Arsip Privat");
     expect(pageLabel("/memory-archive/2026")).toBe("Arsip Kenangan");
+  });
+});
+
+describe("groupByVisitor / pageDescription", () => {
+  it("lists each visitor's pages in the order they were opened", () => {
+    const recent = [
+      { visitorId: "b", path: "/arsip-ibu" },
+      { visitorId: "a", path: "/memory-archive" },
+      { visitorId: "b", path: "/" },
+      { visitorId: "a", path: "/" },
+    ];
+    expect(groupByVisitor(recent)).toEqual([
+      { visitorId: "b", visits: [{ visitorId: "b", path: "/" }, { visitorId: "b", path: "/arsip-ibu" }] },
+      { visitorId: "a", visits: [{ visitorId: "a", path: "/" }, { visitorId: "a", path: "/memory-archive" }] },
+    ]);
+  });
+
+  it("describes every public page", () => {
+    for (const path of ["/", "/arsip-ibu", "/memory-archive", "/birthday-experience"]) {
+      expect(pageDescription(path)).not.toBe("Halaman lain di situs");
+    }
+  });
+});
+
+describe("private archive steps", () => {
+  it("are recorded and named apart from the archive page", () => {
+    for (const path of ["/arsip-ibu/pin-salah", "/arsip-ibu/terbuka", "/arsip-ibu/foto", "/arsip-ibu/video"]) {
+      expect(isTrackedPath(path)).toBe(true);
+      expect(pageLabel(path)).not.toBe("Arsip Privat");
+      expect(pageDescription(path)).not.toBe(pageDescription("/arsip-ibu"));
+    }
   });
 });

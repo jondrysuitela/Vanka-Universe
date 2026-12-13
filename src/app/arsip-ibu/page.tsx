@@ -7,6 +7,7 @@ import IPhonePinOverlay from "@/components/archive/IPhonePinOverlay";
 import ArchiveShell from "@/components/archive/ArchiveShell";
 import ArchiveVisitorExperience from "@/components/archive/ArchiveVisitorExperience";
 import { ARCHIVE_VISITOR_MESSAGES } from "@/lib/archive/visitor";
+import { trackVisit } from "@/lib/visits/track";
 
 /**
  * Public visitor route for the private archive (Tahap VU-ARCHIVE-ACCESS-4A).
@@ -80,6 +81,11 @@ export default function ArsipIbuPage() {
       active = false;
     };
   }, []);
+
+  // Count that the archive was opened (PIN accepted, or still unlocked).
+  useEffect(() => {
+    if (phase === "unlocked") trackVisit("/arsip-ibu/terbuka");
+  }, [phase]);
 
   const openArchive = useCallback(() => {
     left.current = false;

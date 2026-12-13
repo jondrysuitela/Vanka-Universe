@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 
-import { pageLabel } from "@/lib/visits/classify";
+import { groupByVisitor, pageDescription, pageLabel } from "@/lib/visits/classify";
+import { isTrackingDisabled, setTrackingDisabled } from "@/lib/visits/opt-out";
 import type { CountRow, VisitStats } from "@/lib/visits/repository";
 
 const RANGES = [
@@ -18,7 +19,9 @@ type Load =
   | { status: "not_migrated" }
   | { status: "error" };
 
-const COUNTRY = new Intl.DisplayNames(["id"], { type: "region" });
+const subscribeNever = () => () => {};
+
+const COUNTRY =new Intl.DisplayNames(["id"], { type: "region" });
 
 function countryName(code: string | null): string {
   if (!code) return "";
@@ -88,6 +91,18 @@ function TopList({
 export default function AdminVisitorsPage() {
   const [days, setDays] = useState<number>(30);
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Read from localStorage; null on the server so the note renders after hydration.
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const skipped = useSyncExternalStore(
+    subscribeNever,
+    isTrackingDisabled,
+    () => null,
+  );
+
+  function toggleSkipped() {
+    setTrackingDisabled(!skipped);
+    rerender();
+  }
 
   useEffect(() => {
     let active = true;
@@ -144,7 +159,24 @@ export default function AdminVisitorsPage() {
         </div>
       </div>
 
-      {load.status === "loading" && <p className="text-sm text-[#fdf3d8]/60">Memuat…</p>}
+      {skipped !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b1226]/70 px-4 py-3 text-sm">
+          <p className="text-[#fdf3d8]/80">
+            {skipped
+              ? "Browser ini tidak dicatat sebagai pengunjung."
+              : "Browser ini masih dicatat sebagai pengunjung."}
+          </p>
+          <button
+            type="button"
+            onClick={toggleSkipped}
+            className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#fdf3d8]/85 hover:bg-white/5"
+          >
+            {skipped ? "Catat lagi browser ini" : "Jangan catat browser ini"}
+          </button>
+        </div>
+      )}
+
+      {load.status === "loading" &&<p className="text-sm text-[#fdf3d8]/60">Memuat…</p>}
       {load.status === "error" && (
         <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
           Data pengunjung gagal dimuat. Coba muat ulang halaman.
@@ -191,30 +223,44 @@ export default function AdminVisitorsPage() {
 
           <section className="rounded-2xl border border-white/10 bg-[#0b1226]/70 p-5 backdrop-blur-xl">
             <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-[#fdf3d8]/70">
-              Kunjungan terakhir
+              Pengunjung terakhir dan halaman yang dibuka
             </h2>
             {load.stats.recent.length === 0 ? (
               <p className="mt-4 text-sm text-[#fdf3d8]/50">Belum ada kunjungan di rentang ini.</p>
             ) : (
-              <ol className="mt-4 divide-y divide-white/5">
-                {load.stats.recent.map((visit, i) => (
-                  <li
-                    key={`${visit.visitedAt}-${i}`}
-                    className="grid gap-x-4 gap-y-0.5 py-3 text-sm sm:grid-cols-[7.5rem_1fr_1fr] lg:grid-cols-[7.5rem_9rem_1fr_1fr_1fr]"
-                  >
-                    <time dateTime={visit.visitedAt} className="tabular-nums text-[#fdf3d8]/55">
-                      {TIME.format(new Date(visit.visitedAt))}
-                    </time>
-                    <span className="truncate text-[#e9c67c]/90">{visitorTag(visit.visitorId)}</span>
-                    <span className="truncate text-[#fdf3d8]/90">{pageLabel(visit.path)}</span>
-                    <span className="truncate text-[#fdf3d8]/70">
-                      {placeLabel(visit.city, visit.country)}
-                    </span>
-                    <span className="truncate text-[#fdf3d8]/60">
-                      {visit.device} · {visit.browser} ({visit.os}) · {visit.source}
-                    </span>
-                  </li>
-                ))}
+              <ol className="mt-4 space-y-3">
+                {groupByVisitor(load.stats.recent).map((group) => {
+                  const first = group.visits[0];
+                  return (
+                    <li
+                      key={group.visitorId}
+                      className="rounded-xl border border-white/5 bg-white/[0.02] p-4 text-sm"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <span className="font-medium text-[#e9c67c]">{visitorTag(group.visitorId)}</span>
+                        <span className="text-xs text-[#fdf3d8]/60">
+                          {placeLabel(first.city, first.country)} · {first.device} · {first.browser} (
+                          {first.os}) · dari {first.source}
+                        </span>
+                      </div>
+                      <ol className="mt-3 space-y-2 border-l border-white/10 pl-4">
+                        {group.visits.map((visit, i) => (
+                          <li key={`${visit.visitedAt}-${i}`} className="grid gap-x-3 sm:grid-cols-[7.5rem_1fr]">
+                            <time dateTime={visit.visitedAt} className="tabular-nums text-[#fdf3d8]/50">
+                              {TIME.format(new Date(visit.visitedAt))}
+                            </time>
+                            <span>
+                              <span className="text-[#fdf3d8]/90">{pageLabel(visit.path)}</span>
+                              <span className="block text-xs text-[#fdf3d8]/55">
+                                {pageDescription(visit.path)}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>

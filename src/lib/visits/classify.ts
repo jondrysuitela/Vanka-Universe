@@ -106,11 +106,44 @@ export function isTrackedPath(path: string): boolean {
   return /^\/[A-Za-z0-9\-._~/%]*$/.test(path);
 }
 
+/** What a visitor sees on a page, for the admin list. */
+export function pageDescription(path: string): string {
+  if (path === "/") return "Membaca pengenalan Vanka Universe dan daftar bagiannya";
+  if (path === "/arsip-ibu/pin-salah") return "Memasukkan PIN Arsip Privat yang salah";
+  if (path === "/arsip-ibu/terbuka") return "PIN benar: masuk ke Arsip Privat dan melihat pembukanya";
+  if (path === "/arsip-ibu/foto") return "Melihat foto-foto di Arsip Privat";
+  if (path === "/arsip-ibu/video") return "Melihat video di Arsip Privat";
+  if (path.startsWith("/arsip-ibu")) return "Membuka halaman Arsip Privat (masih terkunci PIN)";
+  if (path.startsWith("/memory-archive")) return "Melihat Arsip Kenangan: kenangan Vanka dari tahun ke tahun";
+  if (path.startsWith("/birthday-experience")) return "Membuka Pengalaman Ulang Tahun: surat, musik dan perayaan";
+  return "Halaman lain di situs";
+}
+
 /** A friendly name for a path in the admin list. */
 export function pageLabel(path: string): string {
   if (path === "/") return "Halaman depan";
+  if (path === "/arsip-ibu/pin-salah") return "Arsip Privat · PIN salah";
+  if (path === "/arsip-ibu/terbuka") return "Arsip Privat · dibuka";
+  if (path === "/arsip-ibu/foto") return "Arsip Privat · foto";
+  if (path === "/arsip-ibu/video") return "Arsip Privat · video";
   if (path.startsWith("/arsip-ibu")) return "Arsip Privat";
   if (path.startsWith("/memory-archive")) return "Arsip Kenangan";
   if (path.startsWith("/birthday-experience")) return "Pengalaman Ulang Tahun";
   return path;
+}
+
+/**
+ * Recent visits (newest first) grouped per visitor: groups ordered by their
+ * latest visit, each group's pages in the order they were opened.
+ */
+export function groupByVisitor<T extends { visitorId: string }>(
+  visits: readonly T[],
+): Array<{ visitorId: string; visits: T[] }> {
+  const groups = new Map<string, T[]>();
+  for (const visit of visits) {
+    const list = groups.get(visit.visitorId) ?? [];
+    list.push(visit);
+    groups.set(visit.visitorId, list);
+  }
+  return Array.from(groups, ([visitorId, list]) => ({ visitorId, visits: [...list].reverse() }));
 }

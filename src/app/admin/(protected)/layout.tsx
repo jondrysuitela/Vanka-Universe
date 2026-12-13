@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import MarkAdminBrowser from "@/components/admin/MarkAdminBrowser";
 import { getSessionAdmin, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 
 export const ADMIN_LOGIN_PATH = "/admin/login";
@@ -44,5 +45,10 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
 
   if (!authenticated) redirect(ADMIN_LOGIN_PATH);
 
-  return <>{children}</>;
+  return (
+    <>
+      <MarkAdminBrowser />
+      {children}
+    </>
+  );
 }

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
+import { trackVisit } from "@/lib/visits/track";
+
 const PIN_LENGTH = 6;
 
 export default function IPhonePinOverlay({
@@ -75,6 +77,7 @@ export default function IPhonePinOverlay({
       }
 
       if (response.status === 401) {
+        trackVisit("/arsip-ibu/pin-salah");
         setError("PIN salah. Coba lagi.");
         triggerShake();
       } else if (response.status === 429) {

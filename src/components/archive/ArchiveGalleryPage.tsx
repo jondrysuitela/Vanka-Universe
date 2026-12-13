@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import ArchivePhotoSlideshow from "@/components/archive/ArchivePhotoSlideshow";
 import ArchiveVideoPlayer from "@/components/archive/ArchiveVideoPlayer";
+import { trackVisit } from "@/lib/visits/track";
 import type { VisitorExperiencePhoto, VisitorExperienceVideo } from "@/lib/archive/visitor";
 
 type Tab = "photos" | "videos";
@@ -32,6 +33,11 @@ export default function ArchiveGalleryPage({
     { id: "videos" as const, label: "Video", count: videos.length },
   ].filter((entry) => entry.count > 0);
   const active = tabs.some((entry) => entry.id === tab) ? tab : tabs[0]?.id;
+
+  // Count which part of the private archive was looked at.
+  useEffect(() => {
+    if (active) trackVisit(active === "photos" ? "/arsip-ibu/foto" : "/arsip-ibu/video");
+  }, [active]);
 
   return (
     <section aria-label="Galeri kenangan" className="flex flex-col gap-8">
