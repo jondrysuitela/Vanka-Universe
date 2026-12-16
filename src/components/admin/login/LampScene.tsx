@@ -9,6 +9,12 @@ const VIEW_W = 300;
 const PIVOT = { x: 104, y: 116 }; // joint the lamp head turns around
 const ANCHOR = { x: 180, y: 110 }; // where the cord leaves the shade
 const CORD_LENGTH = 108; // resting cord length
+/**
+ * Extra head tilt (deg, clockwise) on narrow screens, where the card sits
+ * below the lamp: the shade turns to face down so the beam falls on the card.
+ */
+const PHONE_TILT = 50;
+const PHONE_QUERY = "(max-width: 767px)";
 
 /* Rope simulation (Verlet), in CSS pixels, one step per animation frame. */
 const SEGMENTS = 12;
@@ -90,6 +96,7 @@ export default function LampScene({
   const knobRef = useRef<HTMLButtonElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const headRef = useRef<SVGGElement>(null);
+  const beamRef = useRef<SVGGElement>(null);
   const litRef = useRef(lit);
   const onToggleRef = useRef(onToggle);
 
@@ -98,6 +105,7 @@ export default function LampScene({
     points: [] as Point[],
     scale: 1,
     angle: 0, // lamp head rotation (deg)
+    tilt: 0, // resting head tilt for the layout (deg)
     angleV: 0,
     drag: null as null | { id: number; x: number; y: number; startX: number; startY: number; moved: number },
     frame: 0,
@@ -118,7 +126,7 @@ export default function LampScene({
 
     function anchor(): { x: number; y: number } {
       // The anchor turns with the lamp head around the pivot.
-      const rad = (s.angle * Math.PI) / 180;
+      const rad = ((s.angle + s.tilt) * Math.PI) / 180;
       const dx = ANCHOR.x - PIVOT.x;
       const dy = ANCHOR.y - PIVOT.y;
       return {
@@ -157,7 +165,9 @@ export default function LampScene({
       const knob = `translate(${end.x.toFixed(1)}px, ${end.y.toFixed(1)}px)`;
       if (knobRef.current) knobRef.current.style.transform = `${knob} translate(-50%, -20%)`;
       if (tipRef.current) tipRef.current.style.transform = `${knob} translate(18px, -50%)`;
-      headRef.current?.setAttribute("transform", `rotate(${s.angle.toFixed(2)} ${PIVOT.x} ${PIVOT.y})`);
+      const turn = `rotate(${(s.angle + s.tilt).toFixed(2)} ${PIVOT.x} ${PIVOT.y})`;
+      headRef.current?.setAttribute("transform", turn);
+      beamRef.current?.setAttribute("transform", turn);
     }
 
     function step(): number {
@@ -253,6 +263,7 @@ export default function LampScene({
     function measure() {
       const width = box?.clientWidth ?? 0;
       s.scale = width > 0 ? width / VIEW_W : 1;
+      s.tilt = window.matchMedia?.(PHONE_QUERY).matches ? PHONE_TILT : 0;
       reset();
       draw();
     }
@@ -392,6 +403,13 @@ export default function LampScene({
               </linearGradient>
             </defs>
 
+            {/* beam: turns with the head, drawn behind the stand */}
+            <g ref={beamRef}>
+              <g transform="translate(118 122) rotate(-58)">
+                <polygon className="lamp-beam" points="-46,48 46,48 300,760 -300,760" fill="url(#lamp-beam)" />
+              </g>
+            </g>
+
             {/* base */}
             <ellipse cx="110" cy="334" rx="66" ry="12" fill="#000" opacity="0.45" />
             <path d="M58 330 Q110 304 162 330 Z" fill="url(#lamp-metal)" stroke="#4b5679" strokeWidth="1" />
@@ -401,10 +419,9 @@ export default function LampScene({
             <circle cx="150" cy="204" r="8" fill="#c9a45c" />
             <circle cx="110" cy="318" r="6" fill="#c9a45c" />
 
-            {/* shade, bulb and beam, tilted toward the card; turns on PIVOT */}
+            {/* shade and bulb, tilted toward the card; turns on PIVOT */}
             <g ref={headRef}>
               <g transform="translate(118 122) rotate(-58)">
-                <polygon className="lamp-beam" points="-46,48 46,48 300,760 -300,760" fill="url(#lamp-beam)" />
                 <circle className="lamp-bulb-glow" cx="0" cy="48" r="58" fill="url(#lamp-bulb-glow)" />
                 <circle className="lamp-bulb" cx="0" cy="44" r="13" />
                 <path

@@ -128,7 +128,65 @@
   opacity: 1;
   transform: none;
   filter: none;
-  box-shadow: 0 0 60px rgba(246, 205, 122, 0.14), 0 20px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: -30px 0 90px -20px rgba(246, 205, 122, 0.28), 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Lamp light spreading over the card from the side facing the lamp (left on
+   wide screens, top on phones, where the lamp sits above the card). */
+.lamp-card {
+  --light-at: 50% -10%;
+  position: relative;
+  border-radius: 1rem;
+  isolation: isolate;
+}
+
+@media (min-width: 768px) {
+  .lamp-card {
+    --light-at: -10% 55%;
+  }
+}
+
+.lamp-card::before,
+.lamp-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Warm wash: grows out from the lamp side when the light comes on. */
+.lamp-card::before {
+  background:
+    radial-gradient(120% 110% at var(--light-at), rgba(255, 226, 165, 0.62), rgba(246, 205, 122, 0.3) 38%, rgba(246, 205, 122, 0.1) 66%, rgba(246, 205, 122, 0.03) 90%),
+    linear-gradient(105deg, rgba(255, 224, 160, 0.14), transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  clip-path: circle(0% at var(--light-at));
+  transition:
+    opacity 500ms ease 250ms,
+    clip-path 1100ms cubic-bezier(0.22, 1, 0.36, 1) 250ms;
+}
+
+/* Rim light: the edge nearest the lamp catches the light. */
+.lamp-card::after {
+  padding: 1px;
+  background: radial-gradient(90% 80% at var(--light-at), rgba(255, 228, 168, 0.85), rgba(246, 205, 122, 0.2) 50%, transparent 80%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 700ms ease 500ms;
+}
+
+.lamp-room.is-lit .lamp-card::before {
+  opacity: 1;
+  clip-path: circle(150% at var(--light-at));
+}
+
+.lamp-room.is-lit .lamp-card::after {
+  opacity: 1;
 }
 
 .lamp-hint {
@@ -144,6 +202,8 @@
   .lamp-beam,
   .lamp-bulb-glow,
   .lamp-card,
+  .lamp-card::before,
+  .lamp-card::after,
   .lamp-hint {
     transition: none;
     animation: none !important;
