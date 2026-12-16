@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import AdminIdleLogout from "@/components/admin/AdminIdleLogout";
 import MarkAdminBrowser from "@/components/admin/MarkAdminBrowser";
 import { getSessionAdmin, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 
@@ -48,6 +49,7 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   return (
     <>
       <MarkAdminBrowser />
+      <AdminIdleLogout />
       {children}
     </>
   );

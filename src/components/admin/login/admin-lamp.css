@@ -62,26 +62,16 @@
   100% { opacity: 1; }
 }
 
-/* The pull cord: a line plus a knob, stretched by --pull while dragged. */
-.lamp-cord {
-  --pull: 0px;
-  position: absolute;
-  width: 0;
-}
-
+/* The pull cord: an SVG path plus a knob, both moved by the rope
+   simulation in LampScene (transform only). */
 .lamp-cord-line {
-  position: absolute;
-  left: -0.75px;
-  top: 0;
-  width: 1.5px;
-  height: calc(100% + var(--pull));
-  background: linear-gradient(#c9b48a, #8a7a5c);
+  stroke: #c9b48a;
 }
 
 .lamp-cord-knob {
   position: absolute;
-  left: -11px;
-  top: calc(100% + var(--pull) - 4px);
+  left: 0;
+  top: 0;
   width: 22px;
   height: 30px;
   border-radius: 9999px;
@@ -89,6 +79,7 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   cursor: grab;
   touch-action: none;
+  will-change: transform;
 }
 
 .lamp-cord-knob:active {
@@ -100,9 +91,25 @@
   outline-offset: 4px;
 }
 
-.lamp-cord.is-released .lamp-cord-line,
-.lamp-cord.is-released .lamp-cord-knob {
-  transition: height 420ms cubic-bezier(0.34, 1.56, 0.64, 1), top 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+/* Small label that follows the knob. */
+.lamp-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  border: 1px solid rgba(253, 243, 216, 0.18);
+  border-radius: 6px;
+  background: rgba(5, 8, 20, 0.75);
+  padding: 3px 8px;
+  font-size: 11px;
+  color: rgba(253, 243, 216, 0.75);
+  will-change: transform;
+  transition: opacity 400ms ease;
+}
+
+.lamp-room.is-lit .lamp-tip {
+  opacity: 0.55;
 }
 
 /* The login card: hidden in the dark, rises into the light. */

@@ -81,12 +81,12 @@ describe("getSessionAdmin", () => {
     const sql = String(fake.query.mock.calls[0]?.[0] ?? "");
     // Revoked sessions can never be revived or renewed.
     expect(sql).toContain("revoked_at IS NULL");
-    // Sliding expiry and the absolute 30-day deadline are both enforced.
+    // Sliding 30-minute expiry and the absolute 12-hour deadline are both enforced.
     expect(sql).toContain("expires_at > now()");
-    expect(sql).toContain("created_at + interval '30 days' > now()");
+    expect(sql).toContain("created_at + interval '12 hours' > now()");
     expect(sql).toContain("LEAST");
-    expect(sql).toContain("interval '7 days'");
-    expect(sql).toContain("interval '30 days'");
+    expect(sql).toContain("interval '30 minutes'");
+    expect(sql).not.toContain("days");
     // Inactive admins are rejected (inside the renewal guard and in the join).
     expect(sql).toContain("is_active = true");
   });
@@ -171,7 +171,7 @@ describe("cookie helpers", () => {
     expect(readSessionToken(new Request("https://vanka.test/"))).toBeNull();
   });
 
-  it("sets an HttpOnly, SameSite=Lax cookie with 30-day maxAge", () => {
+  it("sets an HttpOnly, SameSite=Lax browser-session cookie (no expiry)", () => {
     const res = NextResponse.json({});
     setSessionCookie(res, "tok456");
     const cookie = res.cookies.get(SESSION_COOKIE_NAME);
@@ -179,7 +179,9 @@ describe("cookie helpers", () => {
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.sameSite).toBe("lax");
     expect(cookie?.path).toBe("/");
-    expect(cookie?.maxAge).toBe(30 * 24 * 60 * 60);
+    // No maxAge/expires: the browser drops it when it is closed.
+    expect(cookie?.maxAge).toBeUndefined();
+    expect(cookie?.expires).toBeUndefined();
 
     clearSessionCookie(res);
     expect(res.cookies.get(SESSION_COOKIE_NAME)?.maxAge).toBe(0);

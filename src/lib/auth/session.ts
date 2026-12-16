@@ -4,8 +4,14 @@ import type { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 
 export const SESSION_COOKIE_NAME = "vanka_session";
-export const SESSION_SLIDING_DAYS = 7;
-export const SESSION_ABSOLUTE_DAYS = 30;
+/**
+ * An admin session ends after 30 minutes without a request (sliding), and
+ * 12 hours after login at the latest (absolute). The cookie itself has no
+ * expiry, so the browser drops it when it is closed. The dashboard also
+ * signs out on its own after 15 minutes without activity (AdminIdleLogout).
+ */
+export const SESSION_IDLE_MINUTES = 30;
+export const SESSION_ABSOLUTE_HOURS = 12;
 
 export interface SessionAdmin {
   id: string;
@@ -50,7 +56,7 @@ export async function createSession(input: CreateSessionInput): Promise<string> 
   await pool.query(
     `INSERT INTO sessions (admin_id, token_hash, expires_at, ip_address, user_agent)
      VALUES ($1, $2, now() + $3::interval, $4, $5)`,
-    [input.adminId, tokenHash, `${SESSION_SLIDING_DAYS} days`, input.ipAddress ?? null, input.userAgent ?? null],
+    [input.adminId, tokenHash, `${SESSION_IDLE_MINUTES} minutes`, input.ipAddress ?? null, input.userAgent ?? null],
   );
   return token;
 }
@@ -62,7 +68,7 @@ export async function createSession(input: CreateSessionInput): Promise<string> 
  * CTE), so they share a single snapshot and a single implicit transaction:
  * a session revoked concurrently can never be renewed, and a renewal failure
  * can never leave a "valid" session behind. Guards: token exists, not revoked,
- * within sliding expiry, within the absolute 30-day deadline anchored at
+ * within sliding expiry, within the absolute 12-hour deadline anchored at
  * creation, and owned by an ACTIVE admin. Any failure (including a database
  * error) rejects instead of yielding a session.
  */
@@ -73,11 +79,11 @@ export async function getSessionAdmin(token: string | null | undefined): Promise
   const result = await pool.query<SessionRow>(
     `WITH renewed AS (
        UPDATE sessions
-          SET expires_at = LEAST(now() + interval '7 days', created_at + interval '30 days')
+          SET expires_at = LEAST(now() + interval '30 minutes', created_at + interval '12 hours')
         WHERE token_hash = $1
           AND revoked_at IS NULL
           AND expires_at > now()
-          AND created_at + interval '30 days' > now()
+          AND created_at + interval '12 hours' > now()
           AND EXISTS (
                 SELECT 1 FROM admins a
                  WHERE a.id = sessions.admin_id AND a.is_active = true
@@ -162,12 +168,13 @@ const COOKIE_COMMON = {
   path: "/",
 } as const;
 
-/** Attach the session cookie to a response. */
+/**
+ * Attach the session cookie to a response. No maxAge/expires: a browser
+ * session cookie, removed when the browser is closed, so a later visit asks
+ * for the password again. The server-side expiry above still applies.
+ */
 export function setSessionCookie(response: NextResponse, token: string): void {
-  response.cookies.set(SESSION_COOKIE_NAME, token, {
-    ...COOKIE_COMMON,
-    maxAge: SESSION_ABSOLUTE_DAYS * 24 * 60 * 60,
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, token, COOKIE_COMMON);
 }
 
 /** Clear the session cookie (logout). */

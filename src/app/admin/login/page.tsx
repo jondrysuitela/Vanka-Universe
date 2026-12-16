@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import LampScene from "@/components/admin/login/LampScene";
+
+const subscribeNever = () => () => {};
 
 interface LoginErrorBody {
   error?: { code?: string; message?: string };
@@ -20,6 +22,12 @@ export default function AdminLoginPage() {
   // The login card appears once the desk lamp is switched on.
   const [lit, setLit] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
+  // `?alasan=idle` is set by the automatic sign-out (AdminIdleLogout).
+  const signedOutIdle = useSyncExternalStore(
+    subscribeNever,
+    () => new URLSearchParams(window.location.search).get("alasan") === "idle",
+    () => false,
+  );
 
   useEffect(() => {
     if (!lit) return;
@@ -70,6 +78,11 @@ export default function AdminLoginPage() {
         <div className="text-center">
           <h1 className="text-2xl font-display tracking-widest text-[#fdf3d8]">Masuk Admin</h1>
           <p className="text-sm text-[#fdf3d8]/70 mt-2">Panel Admin · Vanka Universe</p>
+          {signedOutIdle && (
+            <p role="status" className="mt-4 rounded-lg border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+              Kamu keluar otomatis karena panel admin tidak dipakai selama 15 menit.
+            </p>
+          )}
         </div>
 
         <form className="mt-8 space-y-5" onSubmit={handleSubmit} aria-busy={submitting}>
