@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
+import FaceCoverImage from "@/components/birthday/FaceCoverImage";
 
 /** Petal angles of the bloom around the active photo. */
 const BLOOM_PETALS = Array.from({ length: 12 }, (_, index) => index * 30);
@@ -170,7 +170,7 @@ export default function GardenGallery({
                 </svg>
                 <span className="absolute inset-[22%] overflow-hidden rounded-full border-2 border-[color:var(--vu-accent-cream)] bg-[color:var(--vu-primary)]">
                   {src ? (
-                    <Image src={src} alt="" fill sizes="40px" className="object-cover" unoptimized />
+                    <FaceCoverImage src={src} alt="" sizes="40px" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[0.6rem] text-[color:var(--vu-accent-soft)]">
                       {!isPlaceholder(item) && item.kind === "video" ? "▶" : "✿"}

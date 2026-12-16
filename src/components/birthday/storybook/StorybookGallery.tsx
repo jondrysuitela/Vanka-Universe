@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import { STAR_PATH } from "./StoryAmbient";
+import FaceCoverImage from "@/components/birthday/FaceCoverImage";
 
 export interface StorybookGalleryProps {
   /** Items to show (the caller passes the honest placeholder when empty). */
@@ -138,7 +138,7 @@ export default function StorybookGallery({
               >
                 <span className="relative block h-full w-full overflow-hidden rounded-sm bg-[color:var(--vu-primary)]">
                   {src ? (
-                    <Image src={src} alt="" fill sizes="44px" className="object-cover" unoptimized />
+                    <FaceCoverImage src={src} alt="" sizes="44px" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[0.6rem] text-[color:var(--vu-accent-soft)]">
                       {!isPlaceholder(item) && item.kind === "video" ? "▶" : "✦"}

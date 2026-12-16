@@ -23,6 +23,8 @@ import CloudChest from "./sky/CloudChest";
 import SkyFrameScene from "./sky/SkyFrameScene";
 import SkyGallery from "./sky/SkyGallery";
 import VariantAmbient, { burstShape } from "./VariantAmbient";
+import FaceCoverImage from "./FaceCoverImage";
+import { useFaceFocus } from "@/lib/birthday/face-focus";
 import LetterScene, { type LetterDraft, type LetterThumbnail } from "./LetterScene";
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import { mediaUrlFor } from "@/lib/birthday/experience-media";
@@ -231,6 +233,8 @@ function FrameMedia({
   imageFit?: "cover" | "contain";
 }) {
   const copy = useContext(ExperienceCopyContext);
+  // Crop around the face(s); "contain" shows the whole photo, so no need.
+  const focus = useFaceFocus(kind === "image" ? src : undefined, imageFit !== "contain");
   if (kind === "image" && src) {
     // `unoptimized` is REQUIRED here: every media URL is an API route
     // (`/api/media/[id]` for the admin preview, `/api/birthday/gallery/media/[id]`
@@ -246,15 +250,20 @@ function FrameMedia({
         sizes="(max-width: 768px) 100vw, 50vw"
         className={`${imageFit === "contain" ? "object-contain" : "object-cover"}${kenBurns ? " memory-photo-ken-burns" : ""}`}
         style={
-          drift
-            ? ({
-                "--ken-burns-scale": drift.scale[1],
-                "--ken-burns-duration": `${drift.duration}s`,
-                "--ken-burns-delay": `-${((motionIndex % 5) * 0.6)}s`,
-                "--ken-burns-origin-x": `${30 + (motionIndex % 5) * 10}%`,
-                "--ken-burns-origin-y": `${30 + ((motionIndex >>> 3) % 5) * 10}%`,
-              } as CSSProperties)
-            : undefined
+          {
+            objectPosition: imageFit === "contain" ? undefined : `${focus.x}% ${focus.y}%`,
+            transition: "object-position 600ms ease",
+            ...(drift
+              ? {
+                  "--ken-burns-scale": drift.scale[1],
+                  "--ken-burns-duration": `${drift.duration}s`,
+                  "--ken-burns-delay": `-${((motionIndex % 5) * 0.6)}s`,
+                  // Zoom toward the face so the slow drift never pushes it out.
+                  "--ken-burns-origin-x": `${focus.x}%`,
+                  "--ken-burns-origin-y": `${focus.y}%`,
+                }
+              : {}),
+          } as CSSProperties
         }
         unoptimized
       />
@@ -609,14 +618,7 @@ function Gallery({ items, getMediaUrl }: { items: GalleryItem[]; getMediaUrl: (i
               }`}
             >
               {g.id !== PLACEHOLDER_ITEM.id && g.kind === "image" ? (
-                <Image
-                  src={getMediaUrl(g.id)}
-                  alt=""
-                  fill
-                  sizes="64px"
-                  className="object-cover"
-                  unoptimized
-                />
+                <FaceCoverImage src={getMediaUrl(g.id)} alt="" sizes="64px" />
               ) : g.id !== PLACEHOLDER_ITEM.id && g.kind === "video" ? (
                 <span className="flex h-full w-full items-center justify-center bg-[color:var(--vu-primary)] text-[color:var(--vu-accent-soft)]">
                   ▶

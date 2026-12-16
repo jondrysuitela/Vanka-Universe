@@ -106,7 +106,9 @@ describe("createScrapbookCrop", () => {
       vi.fn().mockResolvedValue(bitmap as unknown as ImageBitmap),
     );
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-      context as unknown as CanvasRenderingContext2D,
+      // `never`: getContext has several overloads (2d, webgl, webgpu); the mock
+      // stands in for the 2d one this code asks for.
+      context as never,
     );
     vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback, type) => {
       callback(new Blob(["cropped"], { type: type ?? "image/png" }));

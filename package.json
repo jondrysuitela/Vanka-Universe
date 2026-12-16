@@ -16,6 +16,7 @@
     "@aws-sdk/client-s3": "^3.1149.0",
     "@aws-sdk/s3-request-presigner": "^3.1156.0",
     "@neondatabase/serverless": "^1.2.0",
+    "@vladmandic/face-api": "^1.7.15",
     "bcryptjs": "^3.0.3",
     "mediabunny": "1.66.7",
     "next": "16.4.5",

@@ -1,11 +1,11 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import type { GalleryItem } from "@/lib/birthday/gallery/client-sync";
 import Cloud, { CloudShapes } from "./Cloud";
+import FaceCoverImage from "@/components/birthday/FaceCoverImage";
 
 export interface SkyGalleryProps {
   /** Items to show (the caller passes the honest placeholder when empty). */
@@ -132,7 +132,7 @@ export default function SkyGallery({ items, isPlaceholder, caption, renderMedia,
                   style={{ clipPath: `url(#${clipId})` }}
                 >
                   {src ? (
-                    <Image src={src} alt="" fill sizes="64px" className="object-cover" unoptimized />
+                    <FaceCoverImage src={src} alt="" sizes="64px" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[0.6rem] text-[color:var(--vu-accent-soft)]">
                       {!isPlaceholder(item) && item.kind === "video" ? "▶" : "☁"}
