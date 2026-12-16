@@ -1,0 +1,149 @@
+/* Desk-lamp scene on /admin/login. Opacity and transform only: nothing
+   repaints per frame while the lamp is idle. */
+
+.lamp-room {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  overflow: clip; /* not scrollable: focusing a field must not shift the scene */
+  background: #04060f;
+  color: #f8fafc;
+}
+
+/* Warm light that fills the room when the lamp is on. */
+.lamp-room-glow {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at var(--lamp-x, 38%) var(--lamp-y, 46%), rgba(246, 205, 122, 0.3), transparent 70%),
+    radial-gradient(70% 60% at 60% 60%, rgba(233, 182, 92, 0.1), transparent 75%);
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+
+.lamp-room.is-lit .lamp-room-glow {
+  opacity: 1;
+  animation: lamp-flicker 650ms linear;
+}
+
+.lamp-svg {
+  overflow: visible;
+}
+
+.lamp-beam,
+.lamp-bulb-glow {
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.lamp-room.is-lit .lamp-beam,
+.lamp-room.is-lit .lamp-bulb-glow {
+  opacity: 1;
+  animation: lamp-flicker 650ms linear;
+}
+
+.lamp-bulb {
+  fill: #3a3f52;
+  transition: fill 300ms ease;
+}
+
+.lamp-room.is-lit .lamp-bulb {
+  fill: #fff6d8;
+}
+
+@keyframes lamp-flicker {
+  0% { opacity: 0; }
+  12% { opacity: 0.9; }
+  20% { opacity: 0.15; }
+  34% { opacity: 1; }
+  42% { opacity: 0.4; }
+  60% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+/* The pull cord: a line plus a knob, stretched by --pull while dragged. */
+.lamp-cord {
+  --pull: 0px;
+  position: absolute;
+  width: 0;
+}
+
+.lamp-cord-line {
+  position: absolute;
+  left: -0.75px;
+  top: 0;
+  width: 1.5px;
+  height: calc(100% + var(--pull));
+  background: linear-gradient(#c9b48a, #8a7a5c);
+}
+
+.lamp-cord-knob {
+  position: absolute;
+  left: -11px;
+  top: calc(100% + var(--pull) - 4px);
+  width: 22px;
+  height: 30px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #f4dc9c, #b08a42 70%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  touch-action: none;
+}
+
+.lamp-cord-knob:active {
+  cursor: grabbing;
+}
+
+.lamp-cord-knob:focus-visible {
+  outline: 2px solid #f6d77a;
+  outline-offset: 4px;
+}
+
+.lamp-cord.is-released .lamp-cord-line,
+.lamp-cord.is-released .lamp-cord-knob {
+  transition: height 420ms cubic-bezier(0.34, 1.56, 0.64, 1), top 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* The login card: hidden in the dark, rises into the light. */
+.lamp-card {
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+  filter: blur(6px);
+  transition:
+    opacity 650ms ease 200ms,
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 200ms,
+    filter 650ms ease 200ms,
+    box-shadow 650ms ease 200ms;
+}
+
+.lamp-room.is-lit .lamp-card {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  box-shadow: 0 0 60px rgba(246, 205, 122, 0.14), 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+.lamp-hint {
+  transition: opacity 400ms ease;
+}
+
+.lamp-room.is-lit .lamp-hint {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp-room-glow,
+  .lamp-beam,
+  .lamp-bulb-glow,
+  .lamp-card,
+  .lamp-hint {
+    transition: none;
+    animation: none !important;
+  }
+  .lamp-room.is-lit .lamp-room-glow,
+  .lamp-room.is-lit .lamp-beam,
+  .lamp-room.is-lit .lamp-bulb-glow {
+    animation: none;
+  }
+}

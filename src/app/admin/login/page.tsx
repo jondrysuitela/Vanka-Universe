@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import LampScene from "@/components/admin/login/LampScene";
 
 interface LoginErrorBody {
   error?: { code?: string; message?: string };
@@ -15,6 +17,15 @@ export default function AdminLoginPage() {
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The login card appears once the desk lamp is switched on.
+  const [lit, setLit] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!lit) return;
+    const timer = window.setTimeout(() => emailRef.current?.focus({ preventScroll: true }), 450);
+    return () => window.clearTimeout(timer);
+  }, [lit]);
 
   const empty = email.trim().length === 0 || password.trim().length === 0;
   const invalid = touched && empty;
@@ -54,8 +65,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[#050814] text-[#f8fafc]">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0b1226]/80 backdrop-blur-xl p-8">
+    <LampScene lit={lit} onToggle={setLit}>
+      <div className="w-full rounded-2xl border border-[#f6d77a]/15 bg-[#0b1226]/85 backdrop-blur-xl p-8">
         <div className="text-center">
           <h1 className="text-2xl font-display tracking-widest text-[#fdf3d8]">Masuk Admin</h1>
           <p className="text-sm text-[#fdf3d8]/70 mt-2">Panel Admin · Vanka Universe</p>
@@ -67,6 +78,7 @@ export default function AdminLoginPage() {
               Email
             </label>
             <input
+              ref={emailRef}
               id="email"
               type="email"
               value={email}
@@ -120,6 +132,6 @@ export default function AdminLoginPage() {
           </div>
         </form>
       </div>
-    </div>
+    </LampScene>
   );
 }
