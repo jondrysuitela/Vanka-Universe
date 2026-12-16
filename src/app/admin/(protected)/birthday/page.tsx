@@ -58,6 +58,68 @@ function blankDraftForAge(age: number): LetterDraft {
   };
 }
 
+/** True when a letter has any text: such a letter opens read-only. */
+function hasLetterContent(draft: LetterDraft): boolean {
+  return (
+    draft.fullText.trim().length > 0 ||
+    draft.sections.some((section) => section.body.trim().length > 0)
+  );
+}
+
+/** The saved letter as it reads, without any field that can be typed into. */
+function LetterReadOnly({
+  title,
+  date,
+  text,
+  sections,
+}: {
+  title: string;
+  date: string;
+  text: string;
+  sections: LetterSection[];
+}) {
+  const scenes =
+    sections.length > 0
+      ? sections
+      : text.trim()
+        ? [{ id: "all", heading: "", body: text }]
+        : [];
+  return (
+    <article
+      aria-label="Isi surat (hanya baca)"
+      className="space-y-5 rounded-xl border border-[#f6d77a]/20 bg-[#fdf3d8]/[0.04] p-5 sm:p-6"
+    >
+      <header className="space-y-1 border-b border-white/10 pb-4">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-[#f6d77a]/80">Surat tersimpan · hanya baca</p>
+        <h3 className="font-display text-xl text-[#fdf3d8]">{title.trim() || "Tanpa judul"}</h3>
+        {date.trim() && <p className="text-xs text-[#fdf3d8]/60">{date}</p>}
+      </header>
+      {scenes.length === 0 ? (
+        <p className="text-sm text-[#fdf3d8]/60">Surat ini masih kosong.</p>
+      ) : (
+        scenes.map((scene, i) => (
+          <section key={scene.id} className="space-y-2">
+            {scene.heading.trim() && (
+              <h4 className="text-xs uppercase tracking-[0.2em] text-[#f6d77a]">
+                {i + 1}. {scene.heading.replace(/^\*\*|\*\*$/g, "")}
+              </h4>
+            )}
+            {scene.body
+              .split(/\n\s*\n/)
+              .map((paragraph) => paragraph.trim())
+              .filter(Boolean)
+              .map((paragraph, j) => (
+                <p key={j} className="whitespace-pre-line text-sm leading-relaxed text-[#fdf3d8]/85">
+                  {paragraph.replace(/^\*\*([\s\S]+)\*\*$/, "$1")}
+                </p>
+              ))}
+          </section>
+        ))
+      )}
+    </article>
+  );
+}
+
 function editionIdentity(age: number): { title: string; subtitle: string; year: number } {
   const theme = getThemeByAge(age);
   return {
@@ -89,6 +151,12 @@ export default function AdminBirthdayPage() {
    * only belongs to the last seconds before the real birthday.
    */
   const [previewAge, setPreviewAge] = useState<number | null>(null);
+  /**
+   * A letter that already has content opens READ-ONLY, so a stray key press
+   * cannot change it; "Edit Surat" switches to the editor. Empty letters open
+   * straight in the editor.
+   */
+  const [editing, setEditing] = useState(false);
 
   // Server view (read-only) + explicit-save state. Local drafts are untouched.
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking");
@@ -114,7 +182,9 @@ export default function AdminBirthdayPage() {
     // Save the letter being left before its content is replaced.
     autoSave.flush();
     setEdited(false);
-    applyDraft(loadLetterForAge(age) ?? blankDraftForAge(age));
+    const draft = loadLetterForAge(age) ?? blankDraftForAge(age);
+    applyDraft(draft);
+    setEditing(!hasLetterContent(draft));
     setSelectedAge(age);
     setAddOpen(false);
   }
@@ -132,6 +202,7 @@ export default function AdminBirthdayPage() {
         setLetterText(draft.fullText);
         setLetterSections(draft.sections);
         setThumbnail(draft.thumbnail ?? DEFAULT_LETTER_THUMBNAIL);
+        setEditing(!hasLetterContent(draft));
         setSelectedAge(age);
       }
     });
@@ -183,11 +254,14 @@ export default function AdminBirthdayPage() {
   }
 
   function createLetter() {
-    if (!savedAges.includes(addAge)) {
+    const isNew = !savedAges.includes(addAge);
+    if (isNew) {
       saveLetterForAge(addAge, blankDraftForAge(addAge));
       setSavedAges(listSavedLetterAges());
     }
     selectAge(addAge);
+    // A letter just created is meant to be written: open the editor.
+    if (isNew) setEditing(true);
     showToast({
       title: "Surat dibuat",
       message: `Surat untuk usia ${addAge} siap diedit (draf lokal di browser ini).`,
@@ -310,6 +384,12 @@ export default function AdminBirthdayPage() {
       message: `Draf surat usia ${age} dihapus dari browser ini. Tidak ada surat lain yang terpengaruh.`,
       type: "info",
     });
+  }
+
+  /** Leave the editor: save what was typed, then show the letter read-only. */
+  function finishEditing() {
+    autoSave.flush();
+    setEditing(false);
   }
 
   function splitLetter() {
@@ -481,15 +561,39 @@ export default function AdminBirthdayPage() {
                     <p className="text-xs text-[#fdf3d8]/60">{selectedTheme.subtitle}</p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenDelete(true)}
-                  className="rounded-lg border border-red-400/40 px-4 py-2 text-xs text-red-200 hover:bg-red-500/10 transition-colors"
-                >
-                  Hapus Surat
-                </button>
+                {editing ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={finishEditing}
+                      className="rounded-lg bg-gradient-to-r from-[#f6d77a] to-[#fdf3d8] px-4 py-2 text-xs font-medium text-[#050814] hover:opacity-95 transition-opacity"
+                    >
+                      Selesai Mengedit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOpenDelete(true)}
+                      className="rounded-lg border border-red-400/40 px-4 py-2 text-xs text-red-200 hover:bg-red-500/10 transition-colors"
+                    >
+                      Hapus Surat
+                    </button>
+                  </div>
+                ) : frozen ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    className="rounded-lg border border-[#f6d77a]/50 px-4 py-2 text-xs text-[#f6d77a] hover:bg-[#f6d77a]/10 transition-colors"
+                  >
+                    Edit Surat
+                  </button>
+                )}
               </div>
 
+              {!editing && (
+                <LetterReadOnly title={letterTitle} date={letterDate} text={letterText} sections={letterSections} />
+              )}
+
+              {editing && (<>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="letter-title" className="text-sm text-[#fdf3d8]/80">
@@ -542,8 +646,10 @@ export default function AdminBirthdayPage() {
                   Pisahkan paragraf dengan baris kosong. Tandai judul scene dengan **dua bintang**.
                 </p>
               </div>
+              </>)}
 
               <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+                {editing && (
                 <button
                   type="button"
                   onClick={splitLetter}
@@ -551,6 +657,7 @@ export default function AdminBirthdayPage() {
                 >
                   Bagi Menjadi Scene
                 </button>
+                )}
                 <button
                   type="button"
                   onClick={previewLetter}
@@ -603,7 +710,7 @@ export default function AdminBirthdayPage() {
                 </div>
               )}
 
-              {!frozen && (
+              {!frozen && editing && (
                 <p
                   role="status"
                   data-testid="letter-autosave"
@@ -618,6 +725,7 @@ export default function AdminBirthdayPage() {
                 </p>
               )}
 
+              {editing && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-medium text-[#fdf3d8]">Scene Surat</h3>
@@ -675,6 +783,7 @@ export default function AdminBirthdayPage() {
                   </div>
                 ))}
               </div>
+              )}
             </>
           )}
 

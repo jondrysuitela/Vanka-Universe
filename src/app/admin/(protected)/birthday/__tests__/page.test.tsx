@@ -48,11 +48,51 @@ vi.mock("@/components/birthday/BirthdayExperiencePlayer", () => ({
 }));
 
 import AdminBirthdayPage from "@/app/admin/(protected)/birthday/page";
+import { saveLetterForAge } from "@/components/birthday/LetterScene";
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.restoreAllMocks();
+});
+
+describe("Admin birthday letter: saved letters open read-only", () => {
+  it("shows a written letter without fields, and edits only after 'Edit Surat'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) }),
+    );
+    saveLetterForAge(2, {
+      title: "Untuk Vanka, di Usiamu yang Kedua",
+      date: "27 Oktober 2027",
+      fullText: "**Halo**\n\nIsi surat.",
+      sections: [{ id: "s1", heading: "Halo", body: "Isi surat." }],
+    });
+    render(<AdminBirthdayPage />);
+
+    const letter = await screen.findByRole("article", { name: "Isi surat (hanya baca)" });
+    expect(letter.textContent).toContain("Isi surat.");
+    expect(screen.queryByLabelText("Isi Surat Lengkap")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hapus Surat" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Surat" }));
+    expect((screen.getByLabelText("Isi Surat Lengkap") as HTMLTextAreaElement).value).toContain("Isi surat.");
+    expect(screen.queryByRole("article", { name: "Isi surat (hanya baca)" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Selesai Mengedit" }));
+    expect(screen.getByRole("article", { name: "Isi surat (hanya baca)" })).toBeTruthy();
+  });
+
+  it("opens a new, empty letter straight in the editor", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) }),
+    );
+    render(<AdminBirthdayPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Tambah Surat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buat / Buka Surat" }));
+    expect(screen.getByLabelText("Isi Surat Lengkap")).toBeTruthy();
+  });
 });
 
 describe("Admin birthday editor preview", () => {
